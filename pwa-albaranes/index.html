@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#14181d">
+  <meta name="description" content="Captura de albaranes por foto para Suministros Intec">
+  <title>Albaranes Intec</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" href="./icons/favicon.png">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Albaranes">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app">
+
+    <!-- ===== Header ===== -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <div class="brand-text">
+          <span class="brand-name">Albaranes</span>
+          <span class="brand-sub">Suministros Intec</span>
+        </div>
+      </div>
+      <button id="btn-settings" class="icon-btn" aria-label="Ajustes">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+    </header>
+
+    <!-- ===== Sync status strip ===== -->
+    <div id="net-strip" class="net-strip" hidden>
+      <span class="net-dot"></span>
+      <span id="net-text">Sin conexión — las capturas se enviarán al reconectar</span>
+    </div>
+
+    <!-- ===== Main scrollable content ===== -->
+    <main class="content">
+
+      <!-- Capture panel -->
+      <section class="capture-card">
+        <div class="capture-inner">
+          <div class="capture-glyph" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          </div>
+          <h1 class="capture-title">Fotografía el albarán</h1>
+          <p class="capture-hint">Encuadra el documento completo. Añade el número y proveedor para acelerar el enlace en Sage.</p>
+          <button id="btn-capture" class="btn-primary">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            Capturar albarán
+          </button>
+          <input id="file-input" type="file" accept="image/*" capture="environment" hidden>
+        </div>
+      </section>
+
+      <!-- Queue -->
+      <section class="queue-section">
+        <div class="queue-head">
+          <h2 class="queue-title">Cola de envíos</h2>
+          <span id="queue-count" class="queue-count">0</span>
+        </div>
+
+        <div id="queue-empty" class="queue-empty">
+          <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+          <p>Todavía no has capturado ningún albarán.</p>
+        </div>
+
+        <ul id="queue-list" class="queue-list"></ul>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ===== Detail / metadata sheet ===== -->
+  <div id="sheet-backdrop" class="sheet-backdrop" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+      <div class="sheet-grip" aria-hidden="true"></div>
+      <h3 id="sheet-title" class="sheet-title">Datos del albarán</h3>
+
+      <div class="sheet-preview">
+        <img id="sheet-img" alt="Vista previa del albarán capturado">
+      </div>
+
+      <label class="field">
+        <span class="field-label">Número de albarán</span>
+        <input id="in-number" type="text" inputmode="text" autocomplete="off" placeholder="Ej. ALB-2026-00123">
+      </label>
+
+      <label class="field">
+        <span class="field-label">Proveedor / cliente</span>
+        <input id="in-supplier" type="text" autocomplete="off" placeholder="Nombre o CIF">
+      </label>
+
+      <div class="field-row">
+        <label class="field">
+          <span class="field-label">Tipo</span>
+          <select id="in-type">
+            <option value="compra">Compra</option>
+            <option value="venta">Venta</option>
+          </select>
+        </label>
+        <label class="field">
+          <span class="field-label">Nº documento Sage</span>
+          <input id="in-doc" type="text" autocomplete="off" placeholder="Opcional">
+        </label>
+      </div>
+
+      <label class="field">
+        <span class="field-label">Notas</span>
+        <input id="in-notes" type="text" autocomplete="off" placeholder="Opcional">
+      </label>
+
+      <div class="sheet-actions">
+        <button id="btn-discard" class="btn-ghost btn-danger">Descartar</button>
+        <button id="btn-save" class="btn-primary btn-block">Guardar y encolar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Settings sheet ===== -->
+  <div id="settings-backdrop" class="sheet-backdrop" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div class="sheet-grip" aria-hidden="true"></div>
+      <h3 id="settings-title" class="sheet-title">Ajustes</h3>
+
+      <label class="field">
+        <span class="field-label">Endpoint de subida</span>
+        <input id="in-endpoint" type="url" autocomplete="off" placeholder="https://servidor.intec/api/albaranes">
+      </label>
+
+      <label class="field">
+        <span class="field-label">Clave de acceso</span>
+        <input id="in-token" type="password" autocomplete="off" placeholder="Token del dispositivo">
+      </label>
+
+      <label class="field">
+        <span class="field-label">Operario</span>
+        <input id="in-operator" type="text" autocomplete="off" placeholder="Nombre o código">
+      </label>
+
+      <p class="settings-note">El endpoint es la ruta de tu servidor que recibe la foto y los datos. Cada dispositivo guarda su propia clave localmente; nunca se comparte.</p>
+
+      <div class="sheet-actions">
+        <button id="btn-settings-close" class="btn-ghost">Cerrar</button>
+        <button id="btn-settings-save" class="btn-primary btn-block">Guardar ajustes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Toast ===== -->
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
