@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Albaranes — Panel</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
+</head>
+<body>
+  <header class="top"><h1>Albaranes Intec — Panel</h1></header>
+  <div class="container">
+    <div class="tabs">
+      <a href="{{ url_for('dashboard_index') }}" class="{{ 'active' if not status }}">Todos</a>
+      <a href="{{ url_for('dashboard_index', status='staged') }}" class="{{ 'active' if status=='staged' }}">En cola ({{ counts.staged }})</a>
+      <a href="{{ url_for('dashboard_index', status='needs_review') }}" class="{{ 'active' if status=='needs_review' }}">Revisar ({{ counts.needs_review }})</a>
+      <a href="{{ url_for('dashboard_index', status='linked') }}" class="{{ 'active' if status=='linked' }}">Vinculados ({{ counts.linked }})</a>
+      <a href="{{ url_for('dashboard_index', status='discarded') }}" class="{{ 'active' if status=='discarded' }}">Descartados ({{ counts.discarded }})</a>
+    </div>
+
+    <table>
+      <thead>
+        <tr><th></th><th>Número</th><th>Proveedor/Cliente</th><th>Tipo</th><th>Recibido</th><th>Estado</th></tr>
+      </thead>
+      <tbody>
+        {% for it in items %}
+        <tr onclick="location.href='{{ url_for('albaran_detail', albaran_id=it.id) }}'" style="cursor:pointer">
+          <td><img class="thumb" src="{{ url_for('albaran_thumb', albaran_id=it.id) }}" alt=""></td>
+          <td>{{ it.number or '—' }}</td>
+          <td>{{ it.supplier_text or '—' }}</td>
+          <td>{{ 'Venta' if it.type == 'venta' else 'Compra' }}</td>
+          <td>{{ it.received_at[:16] }}</td>
+          <td><span class="badge badge-{{ it.status }}">{{ it.status }}</span></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6">No hay capturas.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</body>
+</html>

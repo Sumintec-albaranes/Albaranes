@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Albarán #{{ item.id }} — Panel</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
+</head>
+<body>
+  <header class="top">
+    <h1>Albarán #{{ item.id }}</h1>
+    <a href="{{ url_for('dashboard_index') }}" class="btn btn-ghost">← Volver</a>
+  </header>
+  <div class="container">
+
+    {% if item.match_error %}
+    <div class="error-box">{{ item.match_error }}</div>
+    {% endif %}
+
+    <img class="foto-grande" src="{{ url_for('albaran_thumb', albaran_id=item.id) }}" alt="">
+
+    <div class="card">
+      <p><span class="badge badge-{{ item.status }}">{{ item.status }}</span></p>
+      {% if item.status == 'linked' %}
+      <p>Vinculado en Sage: Ejercicio {{ item.sage_ejercicio }} / Serie "{{ item.sage_serie }}" / Número {{ item.sage_numero }}</p>
+      {% endif %}
+      <p>Ruta del fichero: <code>{{ item.file_path }}</code></p>
+
+      <form method="post" action="{{ url_for('albaran_update', albaran_id=item.id) }}">
+        <label class="field"><span>Número de albarán</span><input name="number" value="{{ item.number or '' }}"></label>
+        <label class="field"><span>Proveedor / cliente</span><input name="supplier_text" value="{{ item.supplier_text or '' }}"></label>
+        <label class="field"><span>Tipo</span>
+          <select name="type">
+            <option value="compra" {{ 'selected' if item.type == 'compra' }}>Compra</option>
+            <option value="venta" {{ 'selected' if item.type == 'venta' }}>Venta</option>
+          </select>
+        </label>
+        <label class="field"><span>Notas</span><textarea name="notes">{{ item.notes or '' }}</textarea></label>
+        <button class="btn" type="submit">Guardar cambios</button>
+      </form>
+    </div>
+
+    {% if item.status != 'linked' %}
+    <div class="card">
+      <form method="post" action="{{ url_for('albaran_reintentar', albaran_id=item.id) }}">
+        <button class="btn" type="submit">Reintentar vinculación automática</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0">Vincular a mano</h3>
+      {% if candidatos %}
+      <p>Albaranes recientes de este proveedor/cliente en Sage:</p>
+      <ul class="candidatos">
+        {% for c in candidatos %}
+        <li>Ejercicio {{ c.EjercicioAlbaran }} · Serie "{{ c.SerieAlbaran }}" · Nº {{ c.NumeroAlbaran }} · {{ c.FechaAlbaran }}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      <form method="post" action="{{ url_for('albaran_vincular_manual', albaran_id=item.id) }}">
+        <label class="field"><span>Ejercicio</span><input name="ejercicio" required></label>
+        <label class="field"><span>Serie (puede ir vacía)</span><input name="serie"></label>
+        <label class="field"><span>Número</span><input name="numero" required></label>
+        <button class="btn" type="submit">Vincular con estos datos</button>
+      </form>
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <form method="post" action="{{ url_for('albaran_descartar', albaran_id=item.id) }}"
+            onsubmit="return confirm('¿Descartar esta captura?')">
+        <button class="btn btn-danger" type="submit">Descartar</button>
+      </form>
+    </div>
+  </div>
+</body>
+</html>

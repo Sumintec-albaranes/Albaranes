@@ -1,0 +1,45 @@
+name: Publicar PWA en GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "pwa-albaranes/**"
+      - "!pwa-albaranes/servidor/**"
+      - "!pwa-albaranes/README.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Preparar solo los ficheros estaticos de la PWA (sin el backend)
+        run: |
+          mkdir -p _site
+          cp pwa-albaranes/index.html _site/
+          cp pwa-albaranes/app.js _site/
+          cp pwa-albaranes/styles.css _site/
+          cp pwa-albaranes/sw.js _site/
+          cp pwa-albaranes/manifest.json _site/
+          cp -r pwa-albaranes/icons _site/
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4

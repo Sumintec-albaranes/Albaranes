@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+pwa-albaranes/servidor/.env
+pwa-albaranes/servidor/data/
+pwa-albaranes/servidor/*.db
+
+albaranes_recibidos/

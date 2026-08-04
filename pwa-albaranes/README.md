@@ -24,50 +24,61 @@ pwa-albaranes/
 ├── sw.js               Service worker (offline + instalable)
 ├── manifest.json       Metadatos de la PWA
 ├── icons/              Iconos de la app
-└── servidor_ejemplo/
-    └── endpoint.py     Backend receptor de ejemplo (Flask)
+└── servidor/           Backend real (Flask) + vinculación con Sage 200
 ```
 
-## Despliegue de la PWA (Hostinger o cualquier hosting estático)
+## Despliegue de la PWA (GitHub Pages, Hostinger, o cualquier hosting estático)
 
-1. Sube el contenido de esta carpeta (todo menos `servidor_ejemplo/`) a una
-   carpeta pública del hosting.
+**GitHub Pages (recomendado, ya configurado):** el workflow
+`.github/workflows/deploy-pwa.yml` publica automáticamente esta carpeta
+(sin `servidor/`) en GitHub Pages con cada cambio en `main`. Solo hace falta
+activarlo una vez: en GitHub → Settings → Pages → "Source" → **GitHub
+Actions**. La URL resultante (algo como
+`https://sumintec-albaranes.github.io/Albaranes/`) ya sirve sobre HTTPS.
+
+**Alternativa manual (Hostinger u otro hosting):**
+
+1. Sube el contenido de esta carpeta (todo menos `servidor/`) a una carpeta
+   pública del hosting.
 2. **Requisito imprescindible: HTTPS.** Las PWA con cámara y service worker
    solo funcionan sobre HTTPS (o `localhost` en pruebas).
-3. Abre la URL en el móvil → menú del navegador → "Añadir a pantalla de inicio".
+
+En ambos casos, abre la URL en el móvil → menú del navegador → "Añadir a
+pantalla de inicio".
 
 ## El endpoint (backend)
 
 La PWA no sabe nada de Sage; solo hace un `POST` con la foto y los datos al
 endpoint que configures en **Ajustes** dentro de la app.
 
-Prueba local del ejemplo:
+El backend real está en [`servidor/`](servidor/) — instrucciones completas de
+instalación, alta de dispositivos y despliegue en `servidor/README.md`.
+Resumen:
 
 ```bash
-cd servidor_ejemplo
-pip install flask
-export ALBARANES_TOKEN="una-clave-larga"
-python endpoint.py
+cd servidor
+pip install -r requirements.txt
+copy .env.example .env      # rellenar credenciales
+python manage.py add-device "Móvil Almacén 1"
+python app.py
 ```
 
 Luego en la PWA → Ajustes:
 - Endpoint: `https://tu-servidor/api/albaranes`
-- Clave de acceso: la misma que `ALBARANES_TOKEN`
+- Clave de acceso: el token que imprimió `add-device` para ese móvil
 - Operario: nombre o código de quien usa el dispositivo
 
-El backend guarda cada foto en `albaranes_recibidos/AAAA/MM/tipo/` con un nombre
-normalizado y anota el registro en `_staging.jsonl`, listo para el siguiente paso.
+El backend guarda cada foto en la carpeta de red configurada (la misma que ya
+usáis para vincular documentos a mano en Sage) y la vincula automáticamente
+al albarán correspondiente.
 
-## Siguiente paso: vinculación con Sage 200
+## Vinculación con Sage 200
 
-El fichero `endpoint.py` incluye el esqueleto (`procesar_staging_pendientes`)
-del proceso batch que hará el matching y la vinculación. Está **sin implementar
-a propósito**: la estructura del gestor documental de Sage 200 (tabla puente,
-rutas de fichero, BLOB vs carpeta) depende de tu versión e instalación.
-
-Recomendación: sube un adjunto manualmente desde la interfaz de Sage a un
-documento de compra, y observa en SSMS qué tabla y qué ruta se rellenan. Con esa
-información replicamos la escritura por script (pyodbc) y cerramos el círculo.
+Resuelto y en funcionamiento: el backend escribe directamente en `LcDOCPdf`,
+la tabla que usa Sage 200 al vincular un documento a mano desde
+**Centro de información → Documentos → Vincular**. El detalle técnico
+completo (cómo se identificó la tabla, qué columnas rellena, y el flujo de
+matching) está en `servidor/README.md`.
 
 ## Seguridad
 
