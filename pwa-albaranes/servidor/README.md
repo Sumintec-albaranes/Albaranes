@@ -112,11 +112,30 @@ C:\Apps\nssm.exe set AlbaranesBackend AppDirectory "C:\Apps\Albaranes\servidor"
 C:\Apps\nssm.exe set AlbaranesBackend AppStdout "C:\Apps\Albaranes\servidor\data\service.log"
 C:\Apps\nssm.exe set AlbaranesBackend AppStderr "C:\Apps\Albaranes\servidor\data\service.log"
 C:\Apps\nssm.exe set AlbaranesBackend Start SERVICE_AUTO_START
+
+REM Importante: NO dejar el servicio como LocalSystem si ALBARANES_STORAGE_DIR
+REM esta en OTRO servidor (caso normal). LocalSystem no puede autenticar
+REM conexiones SMB con credenciales alternativas de forma fiable. Ejecutarlo
+REM como una cuenta de usuario real (ej. la de administrador del propio
+REM servidor) resuelve esto:
+C:\Apps\nssm.exe set AlbaranesBackend ObjectName ".\administrador" "la-contraseña-de-esa-cuenta"
+
 C:\Apps\nssm.exe start AlbaranesBackend
 ```
 
 Comprobar que arrancó: `Get-Service AlbaranesBackend` debe decir `Running`, y
 `http://localhost:8000/api/health` debe seguir respondiendo.
+
+**Sobre `ALBARANES_STORAGE_DIR` en otro servidor**: si la carpeta compartida
+vive en una máquina distinta (típico: el backend en el servidor de Sage, los
+documentos en un NAS/servidor de ficheros aparte) y la cuenta del servicio no
+tiene ya acceso ahí, rellena `ALBARANES_SHARE_USER` /
+`ALBARANES_SHARE_PASSWORD` en `.env` con unas credenciales que sí tengan
+acceso a esa carpeta — `storage.py` autentica esa conexión SMB explícitamente
+al arrancar (vía `pywin32`), porque `net use`/credenciales cacheadas no son
+fiables desde un servicio. Comprobado en despliegue real: con el servicio
+como `LocalSystem` la escritura fallaba con "Acceso denegado"; al pasarlo a
+una cuenta de usuario real empezó a funcionar.
 
 ### 4. Caddy delante, con HTTPS hacia el dominio público
 
