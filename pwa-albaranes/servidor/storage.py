@@ -4,6 +4,7 @@ Sage) con un nombre trazable, y genera una miniatura para el dashboard.
 """
 
 import io
+import logging
 import uuid
 from pathlib import Path
 
@@ -11,8 +12,36 @@ from PIL import Image, UnidentifiedImageError
 
 import config
 
+log = logging.getLogger("storage")
+
 THUMB_DIR = config.BASE_DIR / "data" / "thumbs"
 THUMB_DIR.mkdir(parents=True, exist_ok=True)
+
+_share_connected = False
+
+
+def ensure_share_connection():
+    """Autentica la conexion SMB a la carpeta compartida con credenciales
+    explicitas, si estan configuradas. Necesario cuando el servicio Windows
+    no tiene ya una sesion de red autenticada contra ese servidor (caso
+    normal: cuenta de servicio distinta de la que tiene acceso al recurso).
+    Se hace con la API de Windows (no `net use`), que funciona de forma
+    fiable desde un servicio; `net use` con credenciales explicitas falla en
+    sesiones de red/remotas (error 1312)."""
+    global _share_connected
+    if _share_connected or not config.SHARE_USER:
+        return
+    import win32wnet  # pywin32; solo se importa si hace falta (Windows)
+
+    root = "\\\\" + str(config.STORAGE_DIR).lstrip("\\").split("\\", 1)[0]
+    try:
+        win32wnet.WNetAddConnection2(
+            0, None, root, None, config.SHARE_USER, config.SHARE_PASSWORD, 0
+        )
+        log.info("Conectado a %s como %s", root, config.SHARE_USER)
+    except Exception as exc:  # ya conectado u otro error de red
+        log.warning("No se pudo (re)conectar a %s: %s", root, exc)
+    _share_connected = True
 
 
 class InvalidImage(Exception):
@@ -45,6 +74,8 @@ def save_upload(file_storage, *, supplier_text: str, number: str, captured_at) -
     Devuelve dict con file_path (ruta completa donde quedo el original) y
     thumb_path (ruta local de la miniatura, solo para el dashboard).
     """
+    ensure_share_connection()
+
     raw = file_storage.read()
     try:
         img = Image.open(io.BytesIO(raw))

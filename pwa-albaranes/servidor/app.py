@@ -25,6 +25,7 @@ app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = config.MAX_UPLOAD_MB * 1024 * 1024
 
 db.init_db()
+matcher.start_background_loop()
 
 
 # ------------------------------------------------------------- dashboard --
@@ -185,5 +186,4 @@ def api_recibir_albaran():
 
 
 if __name__ == "__main__":
-    matcher.start_background_loop()
     app.run(host="0.0.0.0", port=5000, debug=True, use_reloader=False)

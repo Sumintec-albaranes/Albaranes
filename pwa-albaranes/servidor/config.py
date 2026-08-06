@@ -15,6 +15,12 @@ STORAGE_DIR = Path(os.environ["ALBARANES_STORAGE_DIR"]) if os.environ.get("ALBAR
 DASHBOARD_USER = os.environ.get("DASHBOARD_USER", "admin")
 DASHBOARD_PASSWORD = os.environ.get("DASHBOARD_PASSWORD", "")
 
+# Credenciales para autenticar la conexion SMB a ALBARANES_STORAGE_DIR, si la
+# cuenta con la que corre el servicio no tiene ya acceso a esa carpeta de red
+# (cuenta local en otro servidor). Dejar en blanco si no hace falta.
+SHARE_USER = os.environ.get("ALBARANES_SHARE_USER", "")
+SHARE_PASSWORD = os.environ.get("ALBARANES_SHARE_PASSWORD", "")
+
 MAX_UPLOAD_MB = int(os.environ.get("MAX_UPLOAD_MB", "12"))
 MATCH_INTERVAL_SECONDS = int(os.environ.get("MATCH_INTERVAL_SECONDS", "120"))
 
