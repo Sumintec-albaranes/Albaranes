@@ -196,12 +196,26 @@ $('btn-discard').addEventListener('click', () => {
 
 $('btn-save').addEventListener('click', async () => {
   if (!pendingCapture) return;
+
+  const number = $('in-number').value.trim();
+  const supplier = $('in-supplier').value.trim();
+  if (!number) {
+    toast('Falta el número de albarán', 'err');
+    $('in-number').focus();
+    return;
+  }
+  if (!supplier) {
+    toast('Falta el proveedor / cliente', 'err');
+    $('in-supplier').focus();
+    return;
+  }
+
   const cfg = getCfg();
   const item = {
     id: uid(),
     created: Date.now(),
-    number: $('in-number').value.trim(),
-    supplier: $('in-supplier').value.trim(),
+    number,
+    supplier,
     type: $('in-type').value,
     doc: $('in-doc').value.trim(),
     notes: $('in-notes').value.trim(),
