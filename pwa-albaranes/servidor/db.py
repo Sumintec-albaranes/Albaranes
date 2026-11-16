@@ -41,6 +41,37 @@ CREATE TABLE IF NOT EXISTS albaranes (
     linked_at TEXT,
     reviewed_by TEXT
 );
+
+-- Albaranes de venta escaneados en lote: un PDF del escaner = un lote.
+CREATE TABLE IF NOT EXISTS ventas_lotes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    nombre TEXT NOT NULL,
+    sha256 TEXT NOT NULL,
+    recibido_at TEXT NOT NULL,
+    paginas INTEGER,
+    archivado_en TEXT,
+    error TEXT
+);
+
+-- Cada albaran (una o varias hojas) separado de un lote.
+-- estado: linked | simulado | needs_review | discarded
+CREATE TABLE IF NOT EXISTS ventas_docs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    lote_id INTEGER NOT NULL REFERENCES ventas_lotes(id),
+    paginas TEXT NOT NULL,
+    file_path TEXT NOT NULL,
+    thumb_path TEXT,
+    codigo_leido TEXT,
+    ejercicio INTEGER,
+    serie TEXT,
+    numero INTEGER,
+    codigo_cliente TEXT,
+    estado TEXT NOT NULL,
+    error TEXT,
+    docs_previos INTEGER,
+    creado_at TEXT NOT NULL,
+    linked_at TEXT
+);
 """
 
 
@@ -146,3 +177,73 @@ def update_albaran(albaran_id: int, **fields):
             f"UPDATE albaranes SET {set_clause} WHERE id = ?",
             (*fields.values(), albaran_id),
         )
+
+
+# ------------------------------------------------- ventas (lotes escaneados) --
+def lote_ya_procesado(sha256: str):
+    with get_conn() as conn:
+        return conn.execute(
+            "SELECT * FROM ventas_lotes WHERE sha256 = ? AND error IS NULL", (sha256,)
+        ).fetchone()
+
+
+def insert_lote(**fields) -> int:
+    fields.setdefault("recibido_at", now_iso())
+    return _insert("ventas_lotes", fields)
+
+
+def update_lote(lote_id: int, **fields):
+    _update("ventas_lotes", lote_id, fields)
+
+
+def get_lote(lote_id: int):
+    with get_conn() as conn:
+        return conn.execute("SELECT * FROM ventas_lotes WHERE id = ?", (lote_id,)).fetchone()
+
+
+def insert_venta_doc(**fields) -> int:
+    fields.setdefault("creado_at", now_iso())
+    return _insert("ventas_docs", fields)
+
+
+def update_venta_doc(doc_id: int, **fields):
+    _update("ventas_docs", doc_id, fields)
+
+
+def get_venta_doc(doc_id: int):
+    with get_conn() as conn:
+        return conn.execute(
+            "SELECT d.*, l.nombre AS lote_nombre FROM ventas_docs d "
+            "JOIN ventas_lotes l ON l.id = d.lote_id WHERE d.id = ?", (doc_id,)
+        ).fetchone()
+
+
+def list_venta_docs(estado: str | None = None):
+    sql = ("SELECT d.*, l.nombre AS lote_nombre FROM ventas_docs d "
+           "JOIN ventas_lotes l ON l.id = d.lote_id")
+    with get_conn() as conn:
+        if estado:
+            return conn.execute(sql + " WHERE d.estado = ? ORDER BY d.id DESC", (estado,)).fetchall()
+        return conn.execute(sql + " ORDER BY d.id DESC LIMIT 500").fetchall()
+
+
+def count_venta_docs() -> dict:
+    with get_conn() as conn:
+        rows = conn.execute("SELECT estado, COUNT(*) FROM ventas_docs GROUP BY estado").fetchall()
+    return {r[0]: r[1] for r in rows}
+
+
+def _insert(table: str, fields: dict) -> int:
+    cols = ", ".join(fields.keys())
+    placeholders = ", ".join("?" for _ in fields)
+    with get_conn() as conn:
+        cur = conn.execute(f"INSERT INTO {table} ({cols}) VALUES ({placeholders})", tuple(fields.values()))
+        return cur.lastrowid
+
+
+def _update(table: str, row_id: int, fields: dict):
+    if not fields:
+        return
+    set_clause = ", ".join(f"{k} = ?" for k in fields)
+    with get_conn() as conn:
+        conn.execute(f"UPDATE {table} SET {set_clause} WHERE id = ?", (*fields.values(), row_id))

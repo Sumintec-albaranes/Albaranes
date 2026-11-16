@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ventas escaneadas — Panel</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
+</head>
+<body>
+  <header class="top">
+    <h1>Albaranes de venta escaneados</h1>
+    <a href="{{ url_for('dashboard_index') }}" class="btn btn-ghost">← Compras (móvil)</a>
+  </header>
+  <div class="container">
+    {% if not inbox %}
+    <div class="aviso">El proceso está desactivado: falta VENTAS_INBOX_DIR en .env.</div>
+    {% elif not activo %}
+    <div class="aviso">Modo prueba (VENTAS_ACTIVO=0): se separan y guardan los albaranes, pero no se vinculan en Sage hasta pulsar «Vincular» en cada uno.</div>
+    {% endif %}
+    {% if inbox %}<div class="info">Carpeta vigilada: <code>{{ inbox }}</code></div>{% endif %}
+
+    <div class="tabs">
+      <a href="{{ url_for('ventas_index') }}" class="{{ 'active' if not estado }}">Todos</a>
+      <a href="{{ url_for('ventas_index', estado='needs_review') }}" class="{{ 'active' if estado=='needs_review' }}">Revisar ({{ counts.get('needs_review', 0) }})</a>
+      <a href="{{ url_for('ventas_index', estado='simulado') }}" class="{{ 'active' if estado=='simulado' }}">Sin vincular ({{ counts.get('simulado', 0) }})</a>
+      <a href="{{ url_for('ventas_index', estado='linked') }}" class="{{ 'active' if estado=='linked' }}">Vinculados ({{ counts.get('linked', 0) }})</a>
+      <a href="{{ url_for('ventas_index', estado='discarded') }}" class="{{ 'active' if estado=='discarded' }}">Descartados ({{ counts.get('discarded', 0) }})</a>
+    </div>
+
+    <table>
+      <thead>
+        <tr><th></th><th>Albarán</th><th>Cliente</th><th>Lote / hojas</th><th>Recibido</th><th>Estado</th></tr>
+      </thead>
+      <tbody>
+        {% for it in items %}
+        <tr onclick="location.href='{{ url_for('venta_detalle', doc_id=it.id) }}'" style="cursor:pointer">
+          <td><img class="thumb" src="{{ url_for('venta_thumb', doc_id=it.id) }}" alt=""></td>
+          <td>{% if it.numero %}{{ it.ejercicio }}/{{ it.serie }}/{{ it.numero }}{% else %}—{% endif %}</td>
+          <td>{{ it.codigo_cliente or '—' }}</td>
+          <td>{{ it.lote_nombre }} · pág. {{ it.paginas }}</td>
+          <td>{{ it.creado_at[:16] }}</td>
+          <td><span class="badge badge-{{ it.estado }}">{{ it.estado }}</span>{% if it.error %}<br><small>{{ it.error }}</small>{% endif %}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6">No hay albaranes.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</body>
+</html>

@@ -9,7 +9,7 @@ import logging
 from datetime import datetime
 from functools import wraps
 
-from flask import Flask, Response, jsonify, request, render_template, redirect, url_for, send_file
+from flask import Flask, Response, jsonify, request, render_template, redirect, url_for, send_file, send_from_directory
 
 import auth
 import config
@@ -18,6 +18,7 @@ import matcher
 import sage_link
 import sage_read
 import storage
+import ventas_escaneo
 
 logging.basicConfig(level=logging.INFO)
 
@@ -26,6 +27,16 @@ app.config["MAX_CONTENT_LENGTH"] = config.MAX_UPLOAD_MB * 1024 * 1024
 
 db.init_db()
 matcher.start_background_loop()
+ventas_escaneo.start_background_loop()
+
+if config.PWA_STATIC_DIR:
+    @app.route("/app/")
+    def pwa_index():
+        return send_from_directory(config.PWA_STATIC_DIR, "index.html")
+
+    @app.route("/app/<path:filename>")
+    def pwa_static(filename):
+        return send_from_directory(config.PWA_STATIC_DIR, filename)
 
 
 # ------------------------------------------------------------- dashboard --
@@ -136,6 +147,76 @@ def albaran_thumb(albaran_id):
     if not item or not item["thumb_path"]:
         return "No encontrado", 404
     return send_file(item["thumb_path"])
+
+
+# ------------------------------------------- ventas escaneadas en lote --
+@app.route("/ventas")
+@require_basic_auth
+def ventas_index():
+    estado = request.args.get("estado") or None
+    return render_template(
+        "ventas.html", items=db.list_venta_docs(estado), counts=db.count_venta_docs(),
+        estado=estado, activo=config.VENTAS_ACTIVO, inbox=config.VENTAS_INBOX_DIR,
+    )
+
+
+@app.route("/ventas/<int:doc_id>")
+@require_basic_auth
+def venta_detalle(doc_id):
+    item = db.get_venta_doc(doc_id)
+    if not item:
+        return "No encontrado", 404
+    return render_template("venta_detalle.html", item=item, activo=config.VENTAS_ACTIVO,
+                           error=request.args.get("error"))
+
+
+@app.route("/ventas/<int:doc_id>/asignar", methods=["POST"])
+@require_basic_auth
+def venta_asignar(doc_id):
+    try:
+        ejercicio = int(request.form["ejercicio"])
+        numero = int(request.form["numero"])
+    except (KeyError, ValueError):
+        return redirect(url_for("venta_detalle", doc_id=doc_id, error="Ejercicio y numero deben ser numeros"))
+    error = ventas_escaneo.asignar_manual(
+        doc_id, ejercicio, request.form.get("serie", ""), numero, vincular=config.VENTAS_ACTIVO)
+    return redirect(url_for("venta_detalle", doc_id=doc_id, error=error) if error
+                    else url_for("venta_detalle", doc_id=doc_id))
+
+
+@app.route("/ventas/<int:doc_id>/vincular", methods=["POST"])
+@require_basic_auth
+def venta_vincular(doc_id):
+    item = db.get_venta_doc(doc_id)
+    if item and item["estado"] in ("simulado", "needs_review") and item["codigo_cliente"]:
+        ventas_escaneo.vincular_en_sage(doc_id)
+    return redirect(url_for("venta_detalle", doc_id=doc_id))
+
+
+@app.route("/ventas/<int:doc_id>/descartar", methods=["POST"])
+@require_basic_auth
+def venta_descartar(doc_id):
+    db.update_venta_doc(doc_id, estado="discarded")
+    return redirect(url_for("ventas_index"))
+
+
+@app.route("/ventas/<int:doc_id>/thumb")
+@require_basic_auth
+def venta_thumb(doc_id):
+    item = db.get_venta_doc(doc_id)
+    if not item or not item["thumb_path"]:
+        return "No encontrado", 404
+    return send_file(item["thumb_path"])
+
+
+@app.route("/ventas/<int:doc_id>/pdf")
+@require_basic_auth
+def venta_pdf(doc_id):
+    item = db.get_venta_doc(doc_id)
+    if not item:
+        return "No encontrado", 404
+    storage.ensure_share_connection()
+    return send_file(item["file_path"], mimetype="application/pdf")
 
 
 # ------------------------------------------------------------------ API --

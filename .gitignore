@@ -8,3 +8,8 @@ pwa-albaranes/servidor/data/
 pwa-albaranes/servidor/*.db
 
 albaranes_recibidos/
+
+ubicaciones-intec/servidor/.env
+ubicaciones-intec/servidor/data/
+ubicaciones-intec/servidor/*.db
+dist/

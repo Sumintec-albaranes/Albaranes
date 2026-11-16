@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#14181d">
+  <meta name="description" content="Ubicación de artículos en almacén — Suministros Intec">
+  <title>Ubicaciones Intec</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" href="./icons/favicon.png">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app">
+
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <div class="brand-text">
+          <span class="brand-name">Ubicaciones</span>
+          <span class="brand-sub" id="brand-sub">Suministros Intec</span>
+        </div>
+      </div>
+      <button id="btn-settings" class="icon-btn" aria-label="Ajustes">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-view="ubicar" role="tab">Ubicar</button>
+      <button class="tab" data-view="consultar" role="tab">Consultar</button>
+      <button class="tab" data-view="historial" role="tab">Historial</button>
+    </nav>
+
+    <div id="net-strip" class="net-strip" hidden>Sin conexión con el servidor</div>
+
+    <main class="content">
+
+      <!-- ================= UBICAR ================= -->
+      <section id="view-ubicar" class="view">
+        <form class="scan" id="form-articulo" autocomplete="off">
+          <label class="scan-label" for="in-articulo">Artículo</label>
+          <div class="scan-row">
+            <input id="in-articulo" class="scan-input" type="text" enterkeyhint="search"
+                   placeholder="Escanea EAN o escribe código / descripción">
+            <button type="button" class="cam-btn" data-cam="in-articulo" aria-label="Escanear con cámara" hidden>
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>
+            </button>
+            <button type="submit" class="go-btn">Buscar</button>
+          </div>
+        </form>
+
+        <ul id="art-results" class="results" hidden></ul>
+
+        <div id="art-card" class="card" hidden>
+          <div class="art-head">
+            <div>
+              <div class="art-code" id="art-code"></div>
+              <div class="art-desc" id="art-desc"></div>
+              <div class="art-meta" id="art-meta"></div>
+            </div>
+          </div>
+
+          <div class="slots">
+            <div class="slot" data-hueco="1">
+              <span class="slot-label">Principal</span>
+              <span class="slot-value" id="slot-1">—</span>
+              <button class="slot-clear" data-clear="1" hidden>Quitar</button>
+            </div>
+            <div class="slot" data-hueco="2">
+              <span class="slot-label">Secundaria</span>
+              <span class="slot-value" id="slot-2">—</span>
+              <button class="slot-clear" data-clear="2" hidden>Quitar</button>
+            </div>
+          </div>
+
+          <form class="scan scan-ubic" id="form-ubicacion" autocomplete="off">
+            <div class="seg" role="radiogroup" aria-label="Hueco a modificar">
+              <button type="button" class="seg-btn active" data-hueco="1">Principal</button>
+              <button type="button" class="seg-btn" data-hueco="2">Secundaria</button>
+            </div>
+            <label class="scan-label" for="in-ubicacion">Nueva ubicación</label>
+            <div class="scan-row">
+              <input id="in-ubicacion" class="scan-input mono" type="text" enterkeyhint="done"
+                     placeholder="Escanea la etiqueta de la ubicación">
+              <button type="button" class="cam-btn" data-cam="in-ubicacion" aria-label="Escanear con cámara" hidden>
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>
+              </button>
+              <button type="submit" class="go-btn go-primary">Guardar</button>
+            </div>
+          </form>
+
+          <details class="sub" id="art-stock-box">
+            <summary>Stock por ubicación <span id="art-stock-count" class="pill"></span></summary>
+            <table class="tbl" id="art-stock"></table>
+            <p class="hint">Stock según Sage/TStock. Asignar una ubicación aquí no mueve stock.</p>
+          </details>
+
+          <details class="sub" id="art-hist-box">
+            <summary>Últimos cambios</summary>
+            <ul class="hist" id="art-hist"></ul>
+          </details>
+        </div>
+      </section>
+
+      <!-- ================= CONSULTAR ================= -->
+      <section id="view-consultar" class="view" hidden>
+        <div class="seg seg-wide" role="radiogroup" aria-label="Tipo de consulta">
+          <button type="button" class="seg-btn cq-btn active" data-cq="articulo">Por artículo</button>
+          <button type="button" class="seg-btn cq-btn" data-cq="ubicacion">Por ubicación</button>
+        </div>
+
+        <form class="scan" id="form-buscar" autocomplete="off">
+          <label class="scan-label" for="in-buscar">¿Dónde está este artículo?</label>
+          <div class="scan-row">
+            <input id="in-buscar" class="scan-input" type="text" enterkeyhint="search"
+                   placeholder="EAN, código, ref. proveedor o descripción">
+            <button type="button" class="cam-btn" data-cam="in-buscar" aria-label="Escanear con cámara" hidden>
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>
+            </button>
+            <button type="submit" class="go-btn">Buscar</button>
+          </div>
+        </form>
+        <div id="buscar-result"></div>
+
+        <form class="scan" id="form-consulta" autocomplete="off" hidden>
+          <label class="scan-label" for="in-consulta">Ubicación</label>
+          <div class="scan-row">
+            <input id="in-consulta" class="scan-input mono" type="text" enterkeyhint="search"
+                   placeholder="Escanea o escribe la ubicación">
+            <button type="button" class="cam-btn" data-cam="in-consulta" aria-label="Escanear con cámara" hidden>
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>
+            </button>
+            <button type="submit" class="go-btn">Ver</button>
+          </div>
+        </form>
+        <div id="ubi-result" hidden></div>
+      </section>
+
+      <!-- ================= HISTORIAL ================= -->
+      <section id="view-historial" class="view" hidden>
+        <form class="scan" id="form-historial" autocomplete="off">
+          <label class="scan-label" for="in-historial">Filtrar por artículo (opcional)</label>
+          <div class="scan-row">
+            <input id="in-historial" class="scan-input" type="text" placeholder="Código de artículo">
+            <button type="submit" class="go-btn">Ver</button>
+          </div>
+        </form>
+        <ul class="hist hist-full" id="hist-list"></ul>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Confirmar creación de ubicación -->
+  <div id="confirm-backdrop" class="sheet-backdrop" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+      <h3 id="confirm-title" class="sheet-title">Ubicación nueva</h3>
+      <p class="confirm-text">La ubicación <strong class="mono" id="confirm-ubic"></strong> no existe en Sage.</p>
+      <p class="confirm-text">¿Quieres crearla y asignarla a <strong id="confirm-art"></strong>?</p>
+      <div class="sheet-actions">
+        <button id="btn-confirm-no" class="btn-ghost">Cancelar</button>
+        <button id="btn-confirm-yes" class="btn-primary btn-block">Crear y asignar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ajustes -->
+  <div id="settings-backdrop" class="sheet-backdrop" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <h3 id="settings-title" class="sheet-title">Ajustes</h3>
+      <label class="field">
+        <span class="field-label">Clave de acceso del dispositivo</span>
+        <input id="in-token" type="password" autocomplete="off" placeholder="La da el administrador">
+      </label>
+      <label class="field">
+        <span class="field-label">Operario</span>
+        <input id="in-operator" type="text" autocomplete="off" placeholder="Nombre o código">
+      </label>
+      <label class="check">
+        <input id="in-nokbd" type="checkbox">
+        <span>PDA con lector: no abrir el teclado en pantalla al escanear</span>
+      </label>
+      <p class="settings-note" id="settings-status"></p>
+      <div class="sheet-actions">
+        <button id="btn-settings-close" class="btn-ghost">Cerrar</button>
+        <button id="btn-settings-save" class="btn-primary btn-block">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Escáner por cámara -->
+  <div id="cam-backdrop" class="cam-backdrop" hidden>
+    <video id="cam-video" playsinline muted></video>
+    <div class="cam-frame" aria-hidden="true"></div>
+    <button id="btn-cam-close" class="btn-ghost cam-close">Cerrar</button>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

@@ -37,4 +37,22 @@ SAGE_CODIGO_EMPRESA = int(os.environ.get("SAGE_CODIGO_EMPRESA", "1"))
 INTEGRATION_USER_NAME = os.environ.get("INTEGRATION_USER_NAME", "Albaranes-Movil")
 INTEGRATION_MACHINE_NAME = os.environ.get("INTEGRATION_MACHINE_NAME", "ALBARANES-APP")
 
+# Opcional: si se indica, este mismo backend tambien sirve la PWA (los
+# ficheros estaticos index.html/app.js/...) bajo /app/. Util como respaldo en
+# red local; en produccion la PWA normalmente se publica aparte (GitHub
+# Pages/hosting), asi que se deja en blanco.
+PWA_STATIC_DIR = Path(os.environ["PWA_STATIC_DIR"]) if os.environ.get("PWA_STATIC_DIR") else None
+
+# --- Albaranes de venta escaneados en lote (ver ventas_escaneo.py) ---
+# Carpeta donde el escaner deja los PDF. Si se deja en blanco, el proceso no
+# se arranca. Dentro se crean VINCULADOS\<año>, REVISAR, PROCESADOS y ERRORES.
+VENTAS_INBOX_DIR = Path(os.environ["VENTAS_INBOX_DIR"]) if os.environ.get("VENTAS_INBOX_DIR") else None
+# 1 = vincula de verdad en Sage. 0 = solo lee, separa y deja todo en el panel
+# como "simulado" sin escribir en Sage (para las primeras pruebas).
+VENTAS_ACTIVO = os.environ.get("VENTAS_ACTIVO", "0") == "1"
+VENTAS_INTERVAL_SECONDS = int(os.environ.get("VENTAS_INTERVAL_SECONDS", "60"))
+# Un PDF no se toca hasta que lleva este tiempo sin cambiar (el escaner
+# puede seguir escribiendolo).
+VENTAS_ESPERA_SEGUNDOS = int(os.environ.get("VENTAS_ESPERA_SEGUNDOS", "60"))
+
 DB_PATH.parent.mkdir(parents=True, exist_ok=True)

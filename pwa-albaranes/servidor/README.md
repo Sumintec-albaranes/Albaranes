@@ -216,3 +216,54 @@ seguridad habitual del servidor.
 4. El panel (`/`, usuario/contraseña de `.env`) permite ver en qué estado
    está cada captura, corregir datos mal escritos desde el móvil, forzar un
    reintento o vincular a mano indicando Ejercicio/Serie/Número.
+
+## Albaranes de venta escaneados en lote
+
+Se escanean de golpe los albaranes de venta firmados (un solo PDF con todas
+las hojas) y se dejan en `VENTAS_INBOX_DIR`
+(`\\192.168.1.253\intec_buzon_general\ESCANEOS ALB. CLIENTES`). El backend
+(`ventas_escaneo.py`) revisa esa carpeta cada `VENTAS_INTERVAL_SECONDS` y:
+
+1. lee en cada hoja el **código de barras que imprime Sage** bajo la cabecera
+   (`Ejercicio/Serie/Número`, p. ej. `2026/CRE/19228`). No es OCR: es la
+   clave exacta de `CabeceraAlbaranCliente`;
+2. junta las hojas seguidas con el mismo código (albaranes de varias hojas).
+   Una hoja ilegible entre dos hojas del mismo albarán se une a él;
+3. guarda un PDF por albarán en `VINCULADOS\<año>\2026CRE19228.pdf` (mismo
+   formato de nombre que T-Sign) y lo vincula en Sage (`LcDOCPdf`, `ALC`).
+   Si el albarán ya tenía un documento (T-Sign u otro), se añade como uno más;
+4. lo ilegible o inexistente en Sage va a `REVISAR\` y al panel
+   **/ventas**, donde se asigna escribiendo ejercicio/serie/número;
+5. mueve el PDF original a `PROCESADOS\` (o a `ERRORES\` si falla). Si llega
+   otra vez el mismo PDF, se detecta y no se duplica nada.
+
+Notas de la prueba con el lote real `PRUEBA 02-11-26` (7 hojas, 300 ppp):
+se leyeron 7/7. La lectura directa del código solo leía 1/7 por las rayas
+verticales que deja el alimentador del escáner; por eso el lector recorre el
+código franja a franja y prueba pequeñas inclinaciones y la hoja boca abajo.
+**Mantener limpio el cristal del alimentador** reduce las hojas a revisar.
+
+### Puesta en marcha
+
+```powershell
+.venv\Scripts\pip install -r requirements.txt    # añade pypdf, pypdfium2, zxing-cpp
+```
+
+En `.env`:
+
+```
+VENTAS_INBOX_DIR=\\192.168.1.253\intec_buzon_general\ESCANEOS ALB. CLIENTES
+VENTAS_ACTIVO=0      # modo prueba: separa y guarda, NO vincula en Sage
+```
+
+Pruebas, de menos a más:
+
+```powershell
+python manage.py ventas-analizar "C:\ruta\lote.pdf"   # solo lectura, no escribe ni mueve nada
+python manage.py ventas-procesar "C:\ruta\lote.pdf"   # separa y guarda (con VENTAS_ACTIVO=0 no toca Sage)
+python manage.py ventas-vincular 12                   # INSERT real de UN documento (#id del panel)
+```
+
+Tras `ventas-vincular`, comprobar en Sage 200 (Centro de información del
+albarán → Documentos) que el PDF aparece y se abre. Cuando esté validado,
+poner `VENTAS_ACTIVO=1` y reiniciar el servicio (`nssm restart AlbaranesBackend`).

@@ -102,6 +102,35 @@ def find_albaran(kind: str, codigo_tercero: str, numero: str) -> dict | None:
         return rows[0] if rows else None
 
 
+def find_albaran_venta(ejercicio: int, serie: str, numero: int) -> dict | None:
+    """Albaran de venta por su clave exacta (la que va en el codigo de
+    barras impreso por Sage). Devuelve tambien el cliente."""
+    sql = """
+        SELECT TOP 1 EjercicioAlbaran, SerieAlbaran, NumeroAlbaran, FechaAlbaran, CodigoCliente
+        FROM CabeceraAlbaranCliente
+        WHERE CodigoEmpresa = ? AND EjercicioAlbaran = ? AND SerieAlbaran = ? AND NumeroAlbaran = ?
+    """
+    with get_read_connection() as conn:
+        cur = conn.cursor()
+        cur.execute(sql, config.SAGE_CODIGO_EMPRESA, ejercicio, serie, numero)
+        rows = _rows_to_dicts(cur)
+        return rows[0] if rows else None
+
+
+def documentos_vinculados(codigo_documento: str, ejercicio: int, serie: str, numero: int) -> int:
+    """Cuantos documentos tiene ya vinculados ese albaran en Sage (T-Sign,
+    vinculaciones a mano...)."""
+    sql = """
+        SELECT COUNT(*) FROM LcDOCPdf
+        WHERE CodigoEmpresa = ? AND CodigoDocumentoLc = ?
+          AND EjercicioDocumentoLc = ? AND SerieDocumentoLc = ? AND NumeroDocumentoLc = ?
+    """
+    with get_read_connection() as conn:
+        cur = conn.cursor()
+        cur.execute(sql, config.SAGE_CODIGO_EMPRESA, codigo_documento, ejercicio, serie, numero)
+        return cur.fetchone()[0]
+
+
 def candidatos_albaran(kind: str, codigo_tercero: str, dias: int = 10) -> list[dict]:
     """Albaranes recientes del tercero, para que un humano elija a mano
     cuando la busqueda exacta por numero no ha encontrado nada."""

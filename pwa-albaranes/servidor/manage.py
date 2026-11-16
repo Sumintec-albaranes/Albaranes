@@ -1,4 +1,4 @@
-"""CLI de administracion:
+r"""CLI de administracion:
 
   python manage.py add-device "Movil Juan"
   python manage.py list-devices
@@ -7,6 +7,11 @@
   # Prueba controlada de la vinculacion real contra Sage (ver README):
   python manage.py test-link --tipo compra --proveedor 5232 --ejercicio 2026 \
       --numero 2073 --archivo "C:\ruta\foto_de_prueba.jpg" [--confirmar]
+
+  # Albaranes de VENTA escaneados en lote (ver ventas_escaneo.py):
+  python manage.py ventas-analizar "C:\ruta\lote.pdf"   # solo lee, no escribe nada
+  python manage.py ventas-procesar "C:\ruta\lote.pdf"   # separa y guarda; vincula si VENTAS_ACTIVO=1
+  python manage.py ventas-vincular 12                   # vincula en Sage el documento #12 del panel
 """
 
 import argparse
@@ -96,6 +101,57 @@ def cmd_test_link(args):
     print("Comprueba ahora en el cliente de Sage 200 (Centro de informacion del albaran > Documentos) que aparece vinculado.")
 
 
+def cmd_ventas_analizar(args):
+    import ventas_escaneo
+    planes = ventas_escaneo.analizar(Path(args.archivo))
+    print(f"{len(planes)} albaran(es) detectado(s) en {args.archivo}:\n")
+    for p in planes:
+        c = p.grupo.codigo
+        if p.albaran:
+            a = p.albaran
+            extra = f" (ya tiene {p.docs_previos} doc. vinculado(s); se anadiria otro)" if p.docs_previos else ""
+            print(f"  hojas {p.paginas_txt:<8} {c.texto:<18} cliente {a['CodigoCliente']:<8} -> se vincularia{extra}")
+        else:
+            print(f"  hojas {p.paginas_txt:<8} {(c.texto if c else 'ilegible'):<18} -> REVISAR: {p.error}")
+    print("\n(Solo lectura: no se ha escrito ni movido nada.)")
+
+
+def cmd_ventas_procesar(args):
+    import config
+    import ventas_escaneo
+    if not config.VENTAS_INBOX_DIR:
+        print("Falta VENTAS_INBOX_DIR en .env")
+        sys.exit(1)
+    db.init_db()
+    origen = Path(args.archivo)
+    if origen.parent.resolve() != config.VENTAS_INBOX_DIR.resolve():
+        # trabajar sobre una copia para no mover el original del usuario
+        copia = config.VENTAS_INBOX_DIR / origen.name
+        shutil.copy(origen, copia)
+        origen = copia
+    lote_id = ventas_escaneo.procesar_pdf(origen)
+    print(f"Lote #{lote_id} procesado (vinculacion real: {'SI' if config.VENTAS_ACTIVO else 'NO, modo prueba'}).")
+    with db.get_conn() as conn:
+        for d in conn.execute("SELECT * FROM ventas_docs WHERE lote_id = ?", (lote_id,)):
+            print(f"  #{d['id']:<5} hojas {d['paginas']:<8} {d['estado']:<13} {d['file_path']}"
+                  + (f"  [{d['error']}]" if d['error'] else ""))
+
+
+def cmd_ventas_vincular(args):
+    import ventas_escaneo
+    db.init_db()
+    doc = db.get_venta_doc(args.doc_id)
+    if not doc or not doc["codigo_cliente"]:
+        print("Documento no encontrado o sin albaran asignado.")
+        sys.exit(1)
+    if doc["estado"] == "linked":
+        print("Ya estaba vinculado.")
+        return
+    ventas_escaneo.vincular_en_sage(args.doc_id)
+    print(f"Vinculado {doc['ejercicio']}/{doc['serie']}/{doc['numero']} -> {doc['file_path']}")
+    print("Comprueba en Sage 200: Centro de informacion del albaran > Documentos.")
+
+
 def main():
     parser = argparse.ArgumentParser(description="Administracion de Albaranes Intec")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -118,6 +174,18 @@ def main():
     p.add_argument("--archivo", required=True, help="Ruta local de un fichero de prueba a vincular")
     p.add_argument("--confirmar", action="store_true", help="Ejecuta el INSERT real (si no, es un dry-run)")
     p.set_defaults(func=cmd_test_link)
+
+    p = sub.add_parser("ventas-analizar", help="Lee un PDF de albaranes de venta sin escribir nada")
+    p.add_argument("archivo")
+    p.set_defaults(func=cmd_ventas_analizar)
+
+    p = sub.add_parser("ventas-procesar", help="Procesa un PDF de albaranes de venta ahora")
+    p.add_argument("archivo")
+    p.set_defaults(func=cmd_ventas_procesar)
+
+    p = sub.add_parser("ventas-vincular", help="Vincula en Sage un documento de venta del panel")
+    p.add_argument("doc_id", type=int)
+    p.set_defaults(func=cmd_ventas_vincular)
 
     args = parser.parse_args()
     args.func(args)

@@ -104,6 +104,11 @@ def insert_link(req: LinkRequest, *, dry_run: bool = True) -> dict:
 
     with sage_read.get_write_connection() as conn:
         cur = conn.cursor()
+        # Con el driver ODBC antiguo ({SQL Server}) las fechas viajan como
+        # texto 'aaaa-mm-dd' y un login en espanol (dmy) las lee como
+        # aaaa-dd-mm: falla los dias 13-31 y, peor, cambia dia y mes en
+        # silencio los dias 1-12. Fijar el formato evita ambas cosas.
+        cur.execute("SET DATEFORMAT ymd")
         cur.execute(_INSERT_SQL, values)
         conn.commit()
     result["executed"] = True

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Venta #{{ item.id }} — Panel</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
+</head>
+<body>
+  <header class="top">
+    <h1>Albarán de venta escaneado #{{ item.id }}</h1>
+    <a href="{{ url_for('ventas_index') }}" class="btn btn-ghost">← Volver</a>
+  </header>
+  <div class="container">
+    {% if error %}<div class="error-box">{{ error }}</div>{% endif %}
+    {% if item.error %}<div class="error-box">{{ item.error }}</div>{% endif %}
+
+    <a href="{{ url_for('venta_pdf', doc_id=item.id) }}" target="_blank">
+      <img class="foto-grande" src="{{ url_for('venta_thumb', doc_id=item.id) }}" alt="">
+    </a>
+    <p><a href="{{ url_for('venta_pdf', doc_id=item.id) }}" target="_blank">Abrir PDF completo</a></p>
+
+    <div class="card">
+      <p><span class="badge badge-{{ item.estado }}">{{ item.estado }}</span></p>
+      {% if item.numero %}<p>Albarán: <strong>{{ item.ejercicio }}/{{ item.serie }}/{{ item.numero }}</strong>{% if item.codigo_cliente %} · Cliente {{ item.codigo_cliente }}{% endif %}</p>{% endif %}
+      <p>Código leído: {{ item.codigo_leido or 'ilegible' }} · Lote <em>{{ item.lote_nombre }}</em>, hoja(s) {{ item.paginas }}</p>
+      {% if item.docs_previos %}<p>Este albarán ya tenía {{ item.docs_previos }} documento(s) vinculado(s) en Sage (p. ej. T-Sign); el escaneo se añade como uno más.</p>{% endif %}
+      <p>Fichero: <code>{{ item.file_path }}</code></p>
+    </div>
+
+    {% if item.estado == 'simulado' %}
+    <div class="card">
+      <form method="post" action="{{ url_for('venta_vincular', doc_id=item.id) }}">
+        <button class="btn" type="submit">Vincular ahora en Sage</button>
+      </form>
+    </div>
+    {% endif %}
+
+    {% if item.estado in ('needs_review', 'simulado') %}
+    <div class="card">
+      <h3 style="margin-top:0">{{ 'Asignar a mano' if item.estado == 'needs_review' else 'Corregir albarán' }}</h3>
+      <p>Escribe los datos que aparecen arriba en el papel (ALBARÁN: ejercicio, serie y número).</p>
+      <form method="post" action="{{ url_for('venta_asignar', doc_id=item.id) }}">
+        <label class="field"><span>Ejercicio</span><input name="ejercicio" value="{{ item.ejercicio or '' }}" required></label>
+        <label class="field"><span>Serie</span><input name="serie" value="{{ item.serie or '' }}"></label>
+        <label class="field"><span>Número</span><input name="numero" value="{{ item.numero or '' }}" required></label>
+        <button class="btn" type="submit">{{ 'Asignar y vincular' if activo else 'Asignar' }}</button>
+      </form>
+    </div>
+    {% endif %}
+
+    {% if item.estado != 'discarded' and item.estado != 'linked' %}
+    <div class="card">
+      <form method="post" action="{{ url_for('venta_descartar', doc_id=item.id) }}"
+            onsubmit="return confirm('¿Descartar este documento?')">
+        <button class="btn btn-danger" type="submit">Descartar</button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+</body>
+</html>
