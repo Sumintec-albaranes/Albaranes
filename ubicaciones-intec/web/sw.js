@@ -3,7 +3,7 @@
    con la copia en caché como respaldo. La API (/api/...) nunca se cachea:
    los datos siempre vienen de Sage en directo. */
 
-const CACHE = 'ubicaciones-shell-v2';
+const CACHE = 'ubicaciones-shell-v3';
 const SHELL = ['./', './index.html', './styles.css', './app.js', './manifest.json', './icons/icon-192.png', './icons/favicon.png'];
 
 self.addEventListener('install', (e) => {

@@ -35,6 +35,17 @@ CREATE TABLE IF NOT EXISTS historial (
 );
 CREATE INDEX IF NOT EXISTS ix_historial_articulo ON historial (codigo_articulo, fecha);
 CREATE INDEX IF NOT EXISTS ix_historial_fecha ON historial (fecha);
+
+CREATE TABLE IF NOT EXISTS impresiones (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    fecha TEXT NOT NULL,
+    device_id INTEGER REFERENCES devices(id),
+    dispositivo TEXT,
+    operario TEXT,
+    articulos INTEGER NOT NULL,
+    etiquetas INTEGER NOT NULL,
+    detalle TEXT                     -- "codigo x cantidad, ..."
+);
 """
 
 
@@ -93,6 +104,14 @@ def insert_historial(**fields) -> int:
     marks = ", ".join("?" for _ in fields)
     with get_conn() as conn:
         return conn.execute(f"INSERT INTO historial ({cols}) VALUES ({marks})", tuple(fields.values())).lastrowid
+
+
+def insert_impresion(**fields) -> int:
+    fields.setdefault("fecha", now_local())
+    cols = ", ".join(fields)
+    marks = ", ".join("?" for _ in fields)
+    with get_conn() as conn:
+        return conn.execute(f"INSERT INTO impresiones ({cols}) VALUES ({marks})", tuple(fields.values())).lastrowid
 
 
 def list_historial(codigo_articulo: str | None = None, ubicacion: str | None = None, limit: int = 100):

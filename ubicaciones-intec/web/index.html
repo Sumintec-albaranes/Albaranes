@@ -30,6 +30,7 @@
     <nav class="tabs" role="tablist">
       <button class="tab active" data-view="ubicar" role="tab">Ubicar</button>
       <button class="tab" data-view="consultar" role="tab">Consultar</button>
+      <button class="tab" data-view="etiquetas" role="tab">Etiquetas</button>
       <button class="tab" data-view="historial" role="tab">Historial</button>
     </nav>
 
@@ -60,6 +61,7 @@
               <div class="art-desc" id="art-desc"></div>
               <div class="art-meta" id="art-meta"></div>
             </div>
+            <button type="button" class="btn-ghost btn-sm" id="btn-art-etq">Etiquetas</button>
           </div>
 
           <div class="slots">
@@ -136,6 +138,40 @@
           </div>
         </form>
         <div id="ubi-result" hidden></div>
+      </section>
+
+      <!-- ================= ETIQUETAS ================= -->
+      <section id="view-etiquetas" class="view" hidden>
+        <form class="scan" id="form-etq" autocomplete="off">
+          <label class="scan-label" for="in-etq">Añadir artículo</label>
+          <div class="scan-row">
+            <input id="in-etq" class="scan-input" type="text" enterkeyhint="search"
+                   placeholder="Escanea EAN o escribe código / descripción">
+            <button type="button" class="cam-btn" data-cam="in-etq" aria-label="Escanear con cámara" hidden>
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>
+            </button>
+            <button type="submit" class="go-btn">Añadir</button>
+          </div>
+        </form>
+        <ul id="etq-results" class="results" hidden></ul>
+
+        <span class="scan-label">Código de barras</span>
+        <div class="seg seg-wide" role="radiogroup" aria-label="Código de barras">
+          <button type="button" class="seg-btn sb-btn active" data-simb="auto">EAN (si lo tiene)</button>
+          <button type="button" class="seg-btn sb-btn" data-simb="articulo">Código de artículo</button>
+        </div>
+
+        <div id="etq-list"></div>
+
+        <div class="card etq-foot" id="etq-foot" hidden>
+          <div id="etq-sum" class="etq-sum"></div>
+          <p class="settings-note" id="etq-noprint" hidden>El servidor no tiene impresora de etiquetas configurada.</p>
+          <div class="sheet-actions">
+            <button type="button" class="btn-ghost" id="btn-etq-clear">Vaciar</button>
+            <button type="button" class="btn-ghost" id="btn-etq-zpl" hidden>Descargar ZPL</button>
+            <button type="button" class="btn-primary btn-block" id="btn-etq-print">Imprimir</button>
+          </div>
+        </div>
       </section>
 
       <!-- ================= HISTORIAL ================= -->

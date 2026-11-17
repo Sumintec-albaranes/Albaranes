@@ -66,6 +66,7 @@ function showView(name) {
   document.querySelectorAll('.view').forEach((v) => { v.hidden = v.id !== 'view-' + name; });
   if (name === 'ubicar') focusScan('in-articulo');
   if (name === 'consultar') focusScan(consultaModo === 'articulo' ? 'in-buscar' : 'in-consulta');
+  if (name === 'etiquetas') { focusScan('in-etq'); refreshEtq(); }
   if (name === 'historial') loadHistorial();
 }
 function focusScan(id) { setTimeout(() => { const el = $(id); el.focus(); el.select(); }, 50); }
@@ -145,10 +146,10 @@ function renderArticulo(a, keepHueco) {
 
 function setHueco(h) {
   hueco = h;
-  document.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('active', Number(b.dataset.hueco) === h));
+  document.querySelectorAll('#form-ubicacion .seg-btn').forEach((b) => b.classList.toggle('active', Number(b.dataset.hueco) === h));
   document.querySelectorAll('.slot').forEach((s) => s.classList.toggle('target', Number(s.dataset.hueco) === h));
 }
-document.querySelectorAll('.seg-btn').forEach((b) => b.addEventListener('click', () => { setHueco(Number(b.dataset.hueco)); focusScan('in-ubicacion'); }));
+document.querySelectorAll('#form-ubicacion .seg-btn').forEach((b) => b.addEventListener('click', () => { setHueco(Number(b.dataset.hueco)); focusScan('in-ubicacion'); }));
 document.querySelectorAll('.slot').forEach((s) => s.addEventListener('click', (e) => {
   if (e.target.closest('.slot-clear')) return;
   setHueco(Number(s.dataset.hueco)); focusScan('in-ubicacion');
@@ -313,6 +314,176 @@ function renderUbicacion(r) {
 }
 
 /* ============================================================
+   ETIQUETAS (Zebra, 3 por fila)
+   ============================================================ */
+const ETQ_KEY = 'ubicaciones_etq_v1';
+const ETQ_POR_DEFECTO = 3;              // una fila entera
+let etqItems = (() => { try { return JSON.parse(localStorage.getItem(ETQ_KEY)) || []; } catch { return []; } })();
+let etqSimb = getCfg().simb || 'auto';
+let etqPrep = null;                      // última respuesta de /preparar
+let impresora = true;                    // lo dice /api/yo
+const saveEtq = () => { try { localStorage.setItem(ETQ_KEY, JSON.stringify(etqItems)); } catch { /* sin almacenamiento */ } };
+
+function addEtq(codigo, cantidad = ETQ_POR_DEFECTO) {
+  const it = etqItems.find((i) => i.codigo === codigo);
+  if (it) { it.cantidad += cantidad; toast(`${codigo}: ahora ${it.cantidad} etiquetas`); }
+  else etqItems.push({ codigo, cantidad });
+  saveEtq();
+  refreshEtq();
+}
+
+$('form-etq').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const q = $('in-etq').value.trim();
+  if (!q) return;
+  $('etq-results').hidden = true;
+  try {
+    const { articulos } = await api('/api/articulos?q=' + encodeURIComponent(q));
+    if (!articulos.length) { beep(false); toast('No se encuentra ningún artículo con «' + q + '»', 'err'); }
+    else if (articulos.length === 1) { beep(true); addEtq(articulos[0].codigo); $('in-etq').value = ''; }
+    else {
+      const ul = $('etq-results');
+      ul.innerHTML = articulos.map((a) => `
+        <li><button class="result" data-codigo="${esc(a.codigo)}">
+          <span class="r-code">${esc(a.codigo)}</span>
+          <span class="r-desc">${esc(a.descripcion)}</span>
+        </button></li>`).join('');
+      ul.hidden = false;
+      ul.querySelectorAll('[data-codigo]').forEach((b) => b.addEventListener('click', () => {
+        ul.hidden = true; $('in-etq').value = ''; addEtq(b.dataset.codigo); focusScan('in-etq');
+      }));
+      toast(articulos.length + ' artículos coinciden: elige uno');
+      return;
+    }
+  } catch (err) { beep(false); toast(err.message, 'err'); }
+  focusScan('in-etq');
+});
+
+function setSimb(s) {
+  etqSimb = s;
+  setCfg({ ...getCfg(), simb: s });
+  document.querySelectorAll('.sb-btn').forEach((b) => b.classList.toggle('active', b.dataset.simb === s));
+}
+document.querySelectorAll('.sb-btn').forEach((b) => b.addEventListener('click', () => { setSimb(b.dataset.simb); refreshEtq(); }));
+
+let etqTimer = null;
+function refreshEtq() {
+  clearTimeout(etqTimer);
+  if (!etqItems.length) { etqPrep = null; renderEtq(); return; }
+  etqTimer = setTimeout(async () => {
+    try {
+      etqPrep = await api('/api/etiquetas/preparar', { method: 'POST', body: { items: etqItems, simbologia: etqSimb } });
+    } catch (err) { etqPrep = null; toast(err.message, 'err'); }
+    renderEtq();
+  }, 200);
+}
+
+/* Vista previa a escala (mm). Las barras son exactas; el texto, aproximado. */
+function etqSvg(v) {
+  const b = v.barras;
+  let bars = '', i = 0;
+  while (i < b.modulos.length) {
+    if (b.modulos[i] === '1') {
+      let j = i; while (j < b.modulos.length && b.modulos[j] === '1') j++;
+      bars += `<rect x="${(b.x + i * b.modulo).toFixed(3)}" y="${b.y}" width="${((j - i) * b.modulo).toFixed(3)}" height="${b.alto}"/>`;
+      i = j;
+    } else i++;
+  }
+  const txt = v.texto.map((t) => `<text x="${t.x}" y="${(t.y + t.alto * 0.82).toFixed(2)}" font-size="${t.alto}" class="etq-t">${esc(t.texto)}</text>`).join('');
+  const n = v.numero;
+  return `<svg class="etq-svg" viewBox="0 0 ${v.ancho} ${v.alto}" role="img" aria-label="Vista previa de la etiqueta">
+    <rect x="0" y="0" width="${v.ancho}" height="${v.alto}" rx="0.8" fill="#fff"/>
+    <text transform="translate(${(v.zona_logo * 0.62).toFixed(2)} ${v.alto / 2}) rotate(-90)" text-anchor="middle" font-size="2.6" class="etq-logo">intec</text>
+    ${txt}<g fill="#000">${bars}</g>
+    <text x="${n.x + n.ancho / 2}" y="${(n.y + n.alto * 0.82).toFixed(2)}" font-size="${n.alto}" text-anchor="middle" class="etq-t">${esc(n.texto)}</text>
+  </svg>`;
+}
+
+function renderEtq() {
+  const list = $('etq-list');
+  $('etq-foot').hidden = !etqItems.length;
+  if (!etqItems.length) {
+    list.innerHTML = '<p class="muted">Escanea o busca artículos para añadirlos. Cada fila del rollo lleva 3 etiquetas.</p>';
+    return;
+  }
+  const porCodigo = {};
+  (etqPrep?.etiquetas || []).forEach((et) => { porCodigo[et.codigo] = et; });
+  const faltan = new Set(etqPrep?.no_encontrados || []);
+  list.innerHTML = etqItems.map((it, idx) => {
+    const et = porCodigo[it.codigo];
+    return `
+    <div class="card etq-item">
+      <div class="etq-prev">${et ? etqSvg(et.vista) : ''}</div>
+      <div class="etq-info">
+        <div class="r-code">${esc(it.codigo)}</div>
+        <div class="r-desc">${et ? esc(et.descripcion) : (faltan.has(it.codigo) ? '<span class="warn">No existe en Sage</span>' : '…')}</div>
+        ${et ? `<div class="etq-simb">${esc(et.simbologia)} <span class="mono">${esc(et.valor)}</span></div>` : ''}
+        ${et && et.aviso ? `<div class="etq-aviso">${esc(et.aviso)}</div>` : ''}
+        <div class="etq-qty">
+          <button type="button" class="qty-btn" data-menos="${idx}" aria-label="Menos">−</button>
+          <input type="number" min="1" max="900" inputmode="numeric" class="qty-in" data-qty="${idx}" value="${it.cantidad}" aria-label="Cantidad">
+          <button type="button" class="qty-btn" data-mas="${idx}" aria-label="Más">+</button>
+          <button type="button" class="btn-ghost btn-sm etq-del" data-del="${idx}">Quitar</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+
+  const setQty = (idx, q) => { etqItems[idx].cantidad = Math.max(1, Math.min(900, q || 1)); saveEtq(); refreshEtq(); };
+  list.querySelectorAll('[data-menos]').forEach((b) => b.addEventListener('click', () => setQty(+b.dataset.menos, etqItems[+b.dataset.menos].cantidad - 1)));
+  list.querySelectorAll('[data-mas]').forEach((b) => b.addEventListener('click', () => setQty(+b.dataset.mas, etqItems[+b.dataset.mas].cantidad + 1)));
+  list.querySelectorAll('[data-qty]').forEach((inp) => inp.addEventListener('change', () => setQty(+inp.dataset.qty, parseInt(inp.value, 10))));
+  list.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => {
+    etqItems.splice(+b.dataset.del, 1); saveEtq(); refreshEtq();
+  }));
+
+  const p = etqPrep;
+  $('etq-sum').innerHTML = p
+    ? `<b>${p.total}</b> etiquetas · ${p.filas} ${p.filas === 1 ? 'fila' : 'filas'} de ${p.columnas}` +
+      (p.en_blanco ? ` · <span class="warn">${p.en_blanco} en blanco al final</span>` : '')
+    : '';
+  const sinImpresora = p ? !p.impresora : !impresora;
+  $('etq-noprint').hidden = !sinImpresora;
+  $('btn-etq-zpl').hidden = !sinImpresora;
+  $('btn-etq-print').disabled = sinImpresora || !p || !p.total;
+}
+
+$('btn-etq-clear').addEventListener('click', () => {
+  if (!confirm('¿Vaciar la lista de etiquetas?')) return;
+  etqItems = []; saveEtq(); refreshEtq(); focusScan('in-etq');
+});
+$('btn-etq-zpl').addEventListener('click', () => {
+  if (!etqPrep?.zpl) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([etqPrep.zpl], { type: 'text/plain' }));
+  a.download = 'etiquetas.zpl';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+$('btn-etq-print').addEventListener('click', async () => {
+  const total = etqPrep?.total || 0;
+  if (!total) return;
+  if (total >= 60 && !confirm(`¿Imprimir ${total} etiquetas?`)) return;
+  const btn = $('btn-etq-print');
+  btn.disabled = true;
+  try {
+    const r = await api('/api/etiquetas/imprimir', {
+      method: 'POST', body: { items: etqItems, simbologia: etqSimb, operario: getCfg().operator || '' },
+    });
+    beep(true);
+    toast(`Enviadas ${r.total} etiquetas a la impresora`, 'ok');
+    etqItems = []; saveEtq(); refreshEtq();
+    focusScan('in-etq');
+  } catch (err) { beep(false); toast(err.message, 'err'); btn.disabled = false; }
+});
+
+$('btn-art-etq').addEventListener('click', () => {
+  if (!current) return;
+  addEtq(current.codigo);
+  showView('etiquetas');
+});
+
+/* ============================================================
    HISTORIAL
    ============================================================ */
 function histItems(list, showArt) {
@@ -416,7 +587,12 @@ if ('serviceWorker' in navigator) {
 }
 (async function init() {
   applyKeyboardMode();
+  setSimb(etqSimb);
   if (!getCfg().token) { openSettings('Introduce la clave de acceso de este dispositivo.'); return; }
-  try { const r = await api('/api/yo'); $('brand-sub').textContent = r.dispositivo; } catch { /* se avisa en api() */ }
+  try {
+    const r = await api('/api/yo');
+    $('brand-sub').textContent = r.dispositivo;
+    impresora = r.impresora !== false;
+  } catch { /* se avisa en api() */ }
   focusScan('in-articulo');
 })();

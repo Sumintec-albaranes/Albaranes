@@ -112,7 +112,102 @@ Si se pierde un equipo, se anula su clave sin afectar a los demás:
 lectura. Es la configuración habitual; si no lo hace, se cambia en la app del
 escáner de la PDA ("sufijo" o "terminador": Enter).
 
-## 5. Comprobación final
+## 5. Impresora de etiquetas (Zebra ZD421)
+
+La app imprime desde la pestaña **Etiquetas**. Es el servidor quien manda el
+trabajo a la Zebra, así que funciona igual desde la PDA, el móvil o el PC.
+
+La Zebra está por **USB en un PC** y compartida en red como **ZEBRA**. El
+servidor le manda las etiquetas a través de ese recurso compartido
+(`\\NOMBRE-DEL-PC\ZEBRA`). No hace falta instalar ningún driver en el servidor.
+**El PC tiene que estar encendido** para imprimir.
+
+1. **Datos que hacen falta:**
+   - **Nombre del PC** de la impresora. En ese PC: *Configuración → Sistema →
+     Información*, o `hostname` en una consola.
+   - **Resolución** de la Zebra: **203** o **300 ppp**, según la pegatina de
+     debajo. Con 300 ppp los códigos largos se leen mejor (ver nota abajo).
+2. **Comprueba desde el servidor** que llega al recurso compartido. En el
+   Explorador del servidor escribe `\\NOMBRE-DEL-PC` y debe aparecer **ZEBRA**.
+3. **Cuenta del servicio.** Como servicio con la cuenta por defecto
+   (LocalSystem), Windows no deja escribir en recursos de otro PC. Es lo
+   mismo que pasó con el backend de albaranes. Ejecútalo con la misma cuenta
+   que aquel volviendo a lanzar el instalador:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\instalar.ps1 -CuentaServicio ".\administrador" -ClaveServicio "la-contraseña"
+   ```
+
+   Si aun así da *acceso denegado*, rellena en el `.env` un usuario **del PC de
+   la impresora**:
+
+   ```
+   ETIQUETAS_USUARIO=NOMBRE-DEL-PC\usuario
+   ETIQUETAS_PASSWORD=su-contraseña
+   ```
+
+4. En `C:\Apps\Ubicaciones\servidor\.env`:
+
+   ```
+   ETIQUETAS_IMPRESORA=\\ALM4\ZEBRA
+   ETIQUETAS_DPI=203
+   ```
+
+   Reinicia: `Restart-Service UbicacionesBackend`.
+
+   En el **PC de la impresora**, conviene que no se duerma (*Energía →
+   Suspender: nunca*) y que el puerto de la Zebra no esté en pausa.
+5. **Calibrar** en la impresora: rollo puesto, sensor en modo *separación*
+   (gap), y pulsar el botón de avance dos veces para que mida la etiqueta.
+6. **Fila de prueba**: imprime un marco en cada una de las 3 etiquetas y una
+   línea donde empieza la zona imprimible (justo después del logo *intec*):
+
+   ```powershell
+   cd C:\Apps\Ubicaciones\servidor
+   .\.venv\Scripts\python manage.py etiquetas-calibrar
+   ```
+
+   Para probar **antes de instalar el servidor**, desde cualquier PC de la red
+   con el fichero `calibrar.zpl` del paquete:
+
+   ```
+   copy /b calibrar.zpl \\ALM4\ZEBRA
+   ```
+
+   (en una consola `cmd`, no en PowerShell). Debe salir en cada etiqueta un
+   **marco**, una **raya vertical** junto al logo y el texto **PRUEBA 1/2/3**.
+
+   Si el marco sale desplazado, ajusta en el `.env` y repite:
+
+   | Si… | Ajuste |
+   |---|---|
+   | Todo sale corrido a izquierda/derecha | `ETIQUETAS_AJUSTE_X_MM=0.5` (+ = derecha) |
+   | Sale corrido arriba/abajo | `ETIQUETAS_AJUSTE_Y_MM=0.5` (+ = abajo) |
+   | La línea pisa el logo, o queda mucho hueco | `ETIQUETAS_ZONA_LOGO_MM=4.5` |
+   | Sale girado 180° (logo a la derecha) | `ETIQUETAS_INVERTIDA=1` |
+   | La descripción se sale por la derecha | `ETIQUETAS_LETRA_ANCHO_MM=1.4` |
+   | Barras poco negras | `ETIQUETAS_OSCURIDAD=20` (1–30) |
+
+7. **Prueba real** con dos artículos (una fila de cada):
+
+   ```powershell
+   .\.venv\Scripts\python manage.py etiquetas 0999000570 1010000121 --cantidad 3
+   ```
+
+   Escanea las etiquetas con la PDA en **Consultar → Por artículo**: debe salir
+   el artículo.
+
+**Qué código de barras se imprime.** Por defecto, el **EAN** del artículo si
+tiene un EAN-13 válido y, si no, el **código de artículo** (Code 128). Se
+puede forzar el código de artículo en la app. Los dos se leen en esta app.
+
+**Nota sobre códigos largos a 203 ppp.** Un código de artículo de 11 cifras en
+Code 128 mide 28 mm con barra de 0,25 mm, que es todo el hueco libre de la
+etiqueta. A 203 ppp hay que estrecharlo a 0,125 mm y puede costar leerlo; la
+app lo avisa en rojo. Afecta solo a los artículos de 11 cifras **sin EAN**
+(unos 8.000). Con una ZD421 de 300 ppp sale a 0,17 mm y se lee bien.
+
+## 6. Comprobación final
 
 - [ ] `Get-Service UbicacionesBackend` → `Running`
 - [ ] La app abre desde una PDA y desde un PC.
@@ -120,6 +215,8 @@ escáner de la PDA ("sufijo" o "terminador": Enter).
       ubicación `0304040401`.
 - [ ] Prueba real: ubicar un artículo de prueba y abrir su ficha en
       **Sage 200** para ver la ubicación en el campo *Ubicación*.
+- [ ] **Etiquetas:** la fila de calibrado sale centrada y una etiqueta
+      impresa desde la app se lee con la PDA.
 - [ ] La carpeta `C:\Apps\Ubicaciones\servidor\data\` está incluida en la
       copia de seguridad del servidor (contiene el historial).
 

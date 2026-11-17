@@ -13,6 +13,7 @@ from flask import Flask, g, jsonify, request, send_from_directory
 import auth
 import config
 import db
+import etiquetas
 import sage
 
 logging.basicConfig(level=logging.INFO)
@@ -70,7 +71,7 @@ def health():
 @app.get("/api/yo")
 @require_device
 def yo():
-    return jsonify(ok=True, dispositivo=g.device["name"])
+    return jsonify(ok=True, dispositivo=g.device["name"], impresora=bool(config.ETQ_IMPRESORA))
 
 
 @app.get("/api/articulos")
@@ -132,6 +133,57 @@ def api_ubicacion():
     info = sage.info_ubicacion(codigo)
     info["historial"] = db.list_historial(ubicacion=info["ubicacion"], limit=20)
     return jsonify(info)
+
+
+# -------------------------------------------------------------- etiquetas --
+@app.errorhandler(etiquetas.ErrorEtiqueta)
+def error_etiqueta(err: etiquetas.ErrorEtiqueta):
+    return jsonify(error=err.codigo, mensaje=err.mensaje), err.status
+
+
+def _trabajo_etiquetas():
+    data = request.get_json(silent=True) or {}
+    items = []
+    for it in (data.get("items") or [])[:etiquetas.MAX_ARTICULOS]:
+        codigo = str((it or {}).get("codigo", "")).strip()
+        try:
+            cantidad = int((it or {}).get("cantidad", 0))
+        except (TypeError, ValueError):
+            cantidad = 0
+        if codigo and cantidad > 0:
+            items.append({"codigo": codigo, "cantidad": min(cantidad, etiquetas.MAX_ETIQUETAS)})
+    if not items:
+        raise etiquetas.ErrorEtiqueta("vacio", "Añade algún artículo con cantidad.")
+    arts = sage.articulos_por_codigo([i["codigo"] for i in items])
+    return data, items, etiquetas.preparar_trabajo(items, arts, str(data.get("simbologia", "auto")))
+
+
+@app.post("/api/etiquetas/preparar")
+@require_device
+def api_etiquetas_preparar():
+    _, _, trabajo = _trabajo_etiquetas()
+    return jsonify(trabajo)
+
+
+@app.post("/api/etiquetas/imprimir")
+@require_device
+def api_etiquetas_imprimir():
+    data, items, trabajo = _trabajo_etiquetas()
+    if trabajo["no_encontrados"]:
+        raise etiquetas.ErrorEtiqueta("articulo_no_existe",
+                                      "No existen en Sage: " + ", ".join(trabajo["no_encontrados"]))
+    destino = etiquetas.enviar(trabajo["zpl"])
+    db.insert_impresion(
+        device_id=g.device["id"],
+        dispositivo=g.device["name"],
+        operario=str(data.get("operario", "")).strip()[:60],
+        articulos=len(trabajo["etiquetas"]),
+        etiquetas=trabajo["total"],
+        detalle=", ".join(f"{i['codigo']} x{i['cantidad']}" for i in items)[:2000],
+    )
+    log.info("Etiquetas: %s etiquetas de %s articulos -> %s (%s)", trabajo["total"], len(trabajo["etiquetas"]),
+             destino, g.device["name"])
+    return jsonify(ok=True, total=trabajo["total"], filas=trabajo["filas"])
 
 
 @app.get("/api/historial")

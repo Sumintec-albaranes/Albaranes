@@ -6,6 +6,10 @@
   python manage.py historial [--articulo 0410001284] [--limite 50]
   python manage.py check-sage
 
+  # Etiquetas (Zebra)
+  python manage.py etiquetas-calibrar [--zpl prueba.zpl]
+  python manage.py etiquetas 0999000570 1010000121 [--cantidad 3] [--simbologia auto|articulo|ean] [--zpl f.zpl]
+
   # Carga masiva (sin --confirmar solo SIMULA y deja un informe CSV en data/)
   python manage.py cargar-desde-stock [--confirmar] [--crear] [--sobrescribir]
   python manage.py cargar-csv ubicaciones.csv [--confirmar] [--crear] [--sobrescribir]
@@ -52,6 +56,35 @@ def cmd_check_sage(args):
         print(f"  {a['codigo']:<14} {a['descripcion'][:50]:<50} ubic: {a['ubicacion'] or '-'} / {a['ubicacion2'] or '-'}")
 
 
+def cmd_etiquetas_calibrar(args):
+    import etiquetas
+    zpl = etiquetas.zpl_calibrado()
+    if args.zpl:
+        open(args.zpl, "w", encoding="utf-8").write(zpl)
+        print(f"ZPL guardado en {args.zpl}")
+        return
+    print("Enviada fila de calibrado a", etiquetas.enviar(zpl))
+
+
+def cmd_etiquetas(args):
+    import etiquetas
+    items = [{"codigo": c, "cantidad": args.cantidad} for c in args.articulos]
+    trabajo = etiquetas.preparar_trabajo(items, sage.articulos_por_codigo(args.articulos), args.simbologia)
+    for et in trabajo["etiquetas"]:
+        lineas = " / ".join(t["texto"] for t in et["vista"]["texto"])
+        print(f"  {et['codigo']:<14} {et['simbologia']:<9} {et['valor']:<15} barra {et['modulo_mm']:.3f} mm  {lineas}")
+        if et["aviso"]:
+            print(f"      AVISO: {et['aviso']}")
+    if trabajo["no_encontrados"]:
+        print("  No existen en Sage:", ", ".join(trabajo["no_encontrados"]))
+    print(f"{trabajo['total']} etiquetas, {trabajo['filas']} filas, {trabajo['en_blanco']} en blanco.")
+    if args.zpl:
+        open(args.zpl, "w", encoding="utf-8").write(trabajo["zpl"])
+        print(f"ZPL guardado en {args.zpl} (no se ha impreso)")
+    elif trabajo["total"]:
+        print("Enviado a", etiquetas.enviar(trabajo["zpl"]))
+
+
 def _carga(propuestas, args, prefijo, etiqueta):
     import carga
     print(f"{len(propuestas)} propuestas leidas. Comparando con Sage...")
@@ -92,6 +125,16 @@ def main():
     s = sub.add_parser("historial"); s.add_argument("--articulo"); s.add_argument("--limite", type=int, default=50)
     s.set_defaults(fn=cmd_historial)
     s = sub.add_parser("check-sage"); s.add_argument("--articulo"); s.set_defaults(fn=cmd_check_sage)
+
+    s = sub.add_parser("etiquetas-calibrar", help="imprime una fila con el marco de cada etiqueta")
+    s.add_argument("--zpl", help="guardar el ZPL en este fichero en vez de imprimir")
+    s.set_defaults(fn=cmd_etiquetas_calibrar)
+    s = sub.add_parser("etiquetas", help="imprime etiquetas de uno o varios articulos")
+    s.add_argument("articulos", nargs="+")
+    s.add_argument("--cantidad", type=int, default=3)
+    s.add_argument("--simbologia", choices=["auto", "articulo", "ean"], default="auto")
+    s.add_argument("--zpl", help="guardar el ZPL en este fichero en vez de imprimir")
+    s.set_defaults(fn=cmd_etiquetas)
 
     for nombre, fn in (("cargar-desde-stock", cmd_cargar_stock), ("cargar-csv", cmd_cargar_csv)):
         s = sub.add_parser(nombre)

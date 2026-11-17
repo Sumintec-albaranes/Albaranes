@@ -13,6 +13,13 @@
     -Nssm C:\Apps\nssm.exe
     -EnvAlbaranes C:\Apps\Albaranes\servidor\.env
                          Si existe, se copian de ahi los datos de conexion a Sage.
+    -Impresora 192.168.1.50   Zebra de etiquetas: IP (puerto 9100) o nombre de
+                         la impresora en Windows. Solo si el .env aun no la tiene.
+    -Dpi 203             Resolucion de la Zebra (203 o 300).
+    -CuentaServicio .\administrador -ClaveServicio "..."
+                         Ejecuta el servicio con esa cuenta en vez de LocalSystem
+                         (necesario para imprimir en una impresora compartida en
+                         otro PC, igual que el backend de albaranes).
 
   Se puede volver a ejecutar sin problema (p.ej. tras actualizar ficheros):
   respeta el .env y la carpeta data\ existentes y reinicia el servicio.
@@ -21,7 +28,11 @@ param(
   [string]$Nssm = "C:\Apps\nssm.exe",
   [string]$EnvAlbaranes = "C:\Apps\Albaranes\servidor\.env",
   [int]$Puerto = 8001,
-  [switch]$Red
+  [switch]$Red,
+  [string]$Impresora = "\\ALM4\ZEBRA",
+  [int]$Dpi = 203,
+  [string]$CuentaServicio = "",
+  [string]$ClaveServicio = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -86,6 +97,14 @@ if (Test-Path $EnvFile) {
   Write-Host "    Rellena servidor, usuario y contrasena de Sage en el Bloc de notas, guarda y cierralo..." -ForegroundColor Yellow
   Start-Process notepad.exe $EnvFile -Wait
 }
+$envTxt = [IO.File]::ReadAllText($EnvFile)
+if ($envTxt -notmatch '(?m)^\s*ETIQUETAS_IMPRESORA\s*=') {
+  $extra = "`r`n# Impresora de etiquetas Zebra: IP (puerto 9100) o nombre de la impresora en Windows. Ver INSTALAR.md`r`n" +
+           "ETIQUETAS_IMPRESORA=$Impresora`r`nETIQUETAS_DPI=$Dpi`r`n"
+  [IO.File]::AppendAllText($EnvFile, $extra)
+  if ($Impresora) { Ok "Impresora de etiquetas: $Impresora ($Dpi ppp)." }
+  else { Write-Host "    Sin impresora de etiquetas (ETIQUETAS_IMPRESORA vacio en servidor\.env)." -ForegroundColor Yellow }
+}
 
 # ------------------------------------------------------------ prueba Sage --
 Paso "4/6 Comprobando conexion con Sage"
@@ -114,6 +133,11 @@ if (Get-Service $Servicio -ErrorAction SilentlyContinue) {
 & $Nssm set $Servicio AppStderr (Join-Path $Srv "data\service.log") | Out-Null
 & $Nssm set $Servicio DisplayName "Ubicaciones Intec" | Out-Null
 & $Nssm set $Servicio Start SERVICE_AUTO_START | Out-Null
+if ($CuentaServicio) {
+  & $Nssm set $Servicio ObjectName $CuentaServicio $ClaveServicio | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw "No se pudo asignar la cuenta $CuentaServicio al servicio (revisa usuario/contrasena)." }
+  Ok "El servicio se ejecuta como $CuentaServicio."
+}
 & $Nssm start $Servicio | Out-Null
 
 if ($Red) {

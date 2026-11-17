@@ -185,6 +185,22 @@ def detalle_articulo(codigo: str) -> dict | None:
         return art
 
 
+def articulos_por_codigo(codigos: list[str]) -> dict[str, dict]:
+    """codigo -> {codigo, descripcion, ean} (para etiquetas)."""
+    codigos = list(dict.fromkeys(c for c in codigos if c))[:1000]
+    if not codigos:
+        return {}
+    marcas = ", ".join("?" for _ in codigos)
+    with closing(_connect()) as conn:
+        cur = conn.cursor()
+        cur.execute(
+            "SELECT CodigoArticulo AS codigo, DescripcionArticulo AS descripcion, CodigoAlternativo AS ean"
+            f" FROM Articulos WHERE CodigoEmpresa = ? AND CodigoArticulo IN ({marcas})",
+            config.SAGE_CODIGO_EMPRESA, *codigos,
+        )
+        return {a["codigo"]: a for a in (_limpiar_articulo(r) for r in _rows(cur))}
+
+
 def _existe(cur, ubicacion: str) -> bool:
     cur.execute(
         "SELECT 1 FROM Ubicaciones WHERE CodigoEmpresa = ? AND CodigoAlmacen = ? AND Ubicacion = ?",

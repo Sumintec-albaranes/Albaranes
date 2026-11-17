@@ -18,6 +18,10 @@ quede en la **ficha del artículo de Sage 200** (campos estándar *Ubicación* y
   stock en ella.
 - **Historial** de cambios: quién, cuándo, de qué ubicación a cuál.
 - **Carga masiva** desde el stock actual de Sage/TStock o desde un Excel/CSV.
+- **Etiquetas de artículo** en la Zebra ZD421 (rollo de 3 × 33 × 11 mm con el
+  logo *intec* preimpreso): descripción en 2 líneas y código de barras (EAN si
+  lo tiene, o el código de artículo), con vista previa en la app. Se configura
+  y calibra según [INSTALAR.md](INSTALAR.md#5-impresora-de-etiquetas-zebra-zd421).
 
 > Asignar una ubicación **no mueve stock**. Los traspasos entre ubicaciones
 > siguen haciéndose en TStock.
