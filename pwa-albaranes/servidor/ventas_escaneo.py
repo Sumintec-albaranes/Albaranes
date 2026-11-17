@@ -232,7 +232,13 @@ def asignar_manual(doc_id: int, ejercicio: int, serie: str, numero: int, *, vinc
     doc = db.get_venta_doc(doc_id)
     storage.ensure_share_connection()
     destino = _destino_libre(carpeta_vinculados(ejercicio), nombre_albaran(ejercicio, serie, numero))
-    shutil.move(doc["file_path"], destino)
+    # Copiar y luego borrar: si alguien tiene abierto el PDF de REVISAR, el
+    # borrado falla (WinError 32) pero la copia ya esta y se puede vincular.
+    shutil.copy2(doc["file_path"], destino)
+    try:
+        Path(doc["file_path"]).unlink()
+    except OSError:
+        log.warning("No se pudo borrar %s (¿abierto?); queda la copia en %s", doc["file_path"], destino)
     db.update_venta_doc(
         doc_id, file_path=str(destino), ejercicio=ejercicio, serie=serie, numero=numero,
         codigo_cliente=albaran["CodigoCliente"], estado="simulado", error=None,
