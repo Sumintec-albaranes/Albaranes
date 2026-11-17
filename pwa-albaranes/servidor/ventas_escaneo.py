@@ -246,6 +246,9 @@ def asignar_manual(doc_id: int, ejercicio: int, serie: str, numero: int, *, vinc
 # -------------------------------------------------------------- bucle --
 def run_once() -> int:
     with _lock:
+        # El servicio entra al NAS con credenciales propias (ALBARANES_SHARE_USER):
+        # hay que autenticar ANTES de mirar la carpeta o falla con WinError 1326.
+        storage.ensure_share_connection()
         pdfs = pdfs_listos()
         for ruta in pdfs:
             procesar_pdf(ruta)
