@@ -17,6 +17,7 @@ import db
 import matcher
 import sage_link
 import sage_read
+import stock_mensual
 import storage
 import ventas_escaneo
 
@@ -28,6 +29,7 @@ app.config["MAX_CONTENT_LENGTH"] = config.MAX_UPLOAD_MB * 1024 * 1024
 db.init_db()
 matcher.start_background_loop()
 ventas_escaneo.start_background_loop()
+stock_mensual.start_background_loop()
 
 if config.PWA_STATIC_DIR:
     @app.route("/app/")

@@ -267,3 +267,37 @@ python manage.py ventas-vincular 12                   # INSERT real de UN docume
 Tras `ventas-vincular`, comprobar en Sage 200 (Centro de información del
 albarán → Documentos) que el PDF aparece y se abre. Cuando esté validado,
 poner `VENTAS_ACTIVO=1` y reiniciar el servicio (`nssm restart AlbaranesBackend`).
+
+## Cierre mensual de stock por correo
+
+`stock_mensual.py` sustituye al listado manual de cada mes (informe
+`_TS_BalanceStock` + cruce con el maestro de GID). El día `STOCK_DIA_ENVIO`
+(5) a partir de las `STOCK_HORA_ENVIO` (7:00) calcula desde Sage el stock a
+último día del mes anterior de cada empresa de `STOCK_EMPRESAS` y:
+
+- guarda un Excel por empresa en `STOCK_CARPETA_INFORMES\<año>\MM-MES EMPRESA STOCK CIERRE.xlsx`
+  (hojas: Resumen por sección con variación, Stock completo y una por cada alerta);
+- manda un correo a `STOCK_EMAILS` con el resumen por sección y empresa, las
+  alertas y los Excel adjuntos.
+
+Se manda una vez por mes (tabla `stock_envios`); si el servidor está apagado el
+día 5, sale en cuanto arranque. Las alertas son: stock negativo (el informe de
+Sage no lo saca), obsoletos que siguen entrando, obsoletos que se venden,
+candidatos a obsoleto (sin compra ni venta desde `STOCK_FECHA_OBSOLETO`) y stock
+sin valorar. El panel del Hub calcula lo mismo (paquete `StockMensual`).
+
+### Puesta en marcha
+
+```powershell
+.venv\Scripts\pip install openpyxl
+# Una sola vez: fechas de GID desde CRUCE FECHAS (unos segundos)
+.venv\Scripts\python manage.py stock-importar-gid
+# Ver el cierre de un mes sin enviar nada
+.venv\Scripts\python manage.py stock-cierre 2026-11 --salida C:\Temp\stock
+# Correo de prueba solo a una persona
+.venv\Scripts\python manage.py stock-cierre 2026-11 --enviar --a alguien@suministrointec.com
+```
+
+Rellenar `STOCK_EMAILS` (y `STOCK_CARPETA_INFORMES`) en `.env` y reiniciar el
+servicio. Si el cierre de un mes ya se mandó a mano y no se quiere que el
+automático lo repita: `stock-cierre AAAA-MM --enviar --marcar`.

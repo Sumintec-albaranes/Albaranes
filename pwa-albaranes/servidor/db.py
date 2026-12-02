@@ -72,6 +72,26 @@ CREATE TABLE IF NOT EXISTS ventas_docs (
     creado_at TEXT NOT NULL,
     linked_at TEXT
 );
+
+-- Ultimas fechas de compra/venta de GID (stock de GID a sep-2025), importadas
+-- una vez con manage.py stock-importar-gid. Codigo = CodigoArticulo de Sage.
+CREATE TABLE IF NOT EXISTS gid_fechas (
+    empresa INTEGER NOT NULL,
+    codigo TEXT NOT NULL,
+    ult_compra TEXT,
+    ult_venta TEXT,
+    PRIMARY KEY (empresa, codigo)
+);
+
+-- Cierres mensuales de stock ya enviados por correo (uno por mes).
+CREATE TABLE IF NOT EXISTS stock_envios (
+    anio INTEGER NOT NULL,
+    mes INTEGER NOT NULL,
+    enviado_at TEXT NOT NULL,
+    destinatarios TEXT,
+    guardado_en TEXT,
+    PRIMARY KEY (anio, mes)
+);
 """
 
 
@@ -225,6 +245,50 @@ def list_venta_docs(estado: str | None = None):
         if estado:
             return conn.execute(sql + " WHERE d.estado = ? ORDER BY d.id DESC", (estado,)).fetchall()
         return conn.execute(sql + " ORDER BY d.id DESC LIMIT 500").fetchall()
+
+
+def list_venta_docs_lote(lote_id: int):
+    with get_conn() as conn:
+        return conn.execute(
+            "SELECT * FROM ventas_docs WHERE lote_id = ? ORDER BY id", (lote_id,)
+        ).fetchall()
+
+
+def reemplazar_gid_fechas(empresa: int, fechas: dict) -> None:
+    """fechas: {codigo: [ult_compra, ult_venta]} (date o None)."""
+    def iso(d):
+        return d.isoformat() if d else None
+    with get_conn() as conn:
+        conn.execute("DELETE FROM gid_fechas WHERE empresa = ?", (empresa,))
+        conn.executemany(
+            "INSERT INTO gid_fechas (empresa, codigo, ult_compra, ult_venta) VALUES (?, ?, ?, ?)",
+            [(empresa, cod, iso(c), iso(v)) for cod, (c, v) in fechas.items()],
+        )
+
+
+def gid_fechas(empresa: int) -> dict:
+    """{codigo: (ult_compra, ult_venta)} como date."""
+    from datetime import date
+    def d(s):
+        return date.fromisoformat(s) if s else None
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT codigo, ult_compra, ult_venta FROM gid_fechas WHERE empresa = ?", (empresa,)
+        ).fetchall()
+    return {r["codigo"]: (d(r["ult_compra"]), d(r["ult_venta"])) for r in rows}
+
+
+def stock_envio_hecho(anio: int, mes: int) -> bool:
+    with get_conn() as conn:
+        return conn.execute("SELECT 1 FROM stock_envios WHERE anio = ? AND mes = ?",
+                            (anio, mes)).fetchone() is not None
+
+
+def registrar_stock_envio(anio: int, mes: int, destinatarios: str, guardado_en: str) -> None:
+    with get_conn() as conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO stock_envios (anio, mes, enviado_at, destinatarios, guardado_en) "
+            "VALUES (?, ?, ?, ?, ?)", (anio, mes, now_iso(), destinatarios, guardado_en))
 
 
 def count_venta_docs() -> dict:

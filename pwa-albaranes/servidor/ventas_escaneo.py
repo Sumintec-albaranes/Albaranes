@@ -32,6 +32,7 @@ from pathlib import Path
 import pypdfium2 as pdfium
 from pypdf import PdfReader, PdfWriter
 
+import avisos
 import config
 import db
 import sage_link
@@ -219,6 +220,7 @@ def procesar_pdf(ruta: Path) -> int:
             shutil.move(str(ruta), _destino_libre(carpeta("ERRORES"), f"{sello} {ruta.stem}"))
         except Exception:
             log.exception("Tampoco se pudo mover %s a ERRORES", ruta)
+    avisos.avisar_fin_escaneo(lote_id)
     return lote_id
 
 

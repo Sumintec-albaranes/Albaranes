@@ -12,6 +12,15 @@ r"""CLI de administracion:
   python manage.py ventas-analizar "C:\ruta\lote.pdf"   # solo lee, no escribe nada
   python manage.py ventas-procesar "C:\ruta\lote.pdf"   # separa y guarda; vincula si VENTAS_ACTIVO=1
   python manage.py ventas-vincular 12                   # vincula en Sage el documento #12 del panel
+
+  # Aviso por email al terminar cada escaneo (ver avisos.py):
+  python manage.py avisar-prueba                 # correo de prueba de la configuracion SMTP
+  python manage.py avisar-lote 7                 # reenvia el resumen del lote #7
+
+  # Cierre mensual de stock (ver stock_mensual.py):
+  python manage.py stock-importar-gid                    # una vez: fechas de GID
+  python manage.py stock-cierre 2026-11 --salida C:\tmp  # genera los Excel sin enviar
+  python manage.py stock-cierre 2026-11 --enviar --a yo@suministrointec.com  # prueba
 """
 
 import argparse
@@ -152,6 +161,63 @@ def cmd_ventas_vincular(args):
     print("Comprueba en Sage 200: Centro de informacion del albaran > Documentos.")
 
 
+def cmd_avisar_prueba(args):
+    import avisos
+    import config
+    db.init_db()
+    avisos.enviar_prueba()
+    print(f"Correo de prueba enviado a {', '.join(config.ALERTA_EMAILS)}.")
+
+
+def cmd_avisar_lote(args):
+    import avisos
+    import config
+    db.init_db()
+    if args.ver:
+        asunto, cuerpo = avisos.resumen_lote(args.lote_id)
+        print(asunto, "", cuerpo, sep="\n")
+        return
+    avisos.avisar_fin_escaneo(args.lote_id)
+    print(f"Resumen del lote #{args.lote_id} enviado a {', '.join(config.ALERTA_EMAILS)} (ver log si fallo).")
+
+
+CRUCE_FECHAS = r"\\192.168.1.253\responalmacen\I - Informes Mairena\VALORES STOCKS MENSUALES\CRUCE FECHAS"
+
+
+def cmd_stock_importar_gid(args):
+    import stock_mensual
+    db.init_db()
+    intec = args.intec or str(Path(CRUCE_FECHAS) / "INTEC STOCK GENERAL SEPTIEMBRE 2025.xlsx")
+    jender = args.jender or str(Path(CRUCE_FECHAS) / "JENDER STOCK GENERAL SEPTIEMBRE 2025.xlsx")
+    for emp, r in stock_mensual.importar_gid(intec, jender).items():
+        print(f"Empresa {emp}: {r['articulos']} articulos con fechas de GID "
+              f"({r['sin_enlace']} filas sin articulo en Sage, {r['ambiguos']} ambiguas)")
+
+
+def cmd_stock_cierre(args):
+    import config
+    import stock_mensual
+    db.init_db()
+    anio, mes = (int(x) for x in args.mes.split("-"))
+    empresas = [int(e) for e in args.empresa.split(",")] if args.empresa else None
+    dest = [e.strip() for e in args.a.split(",")] if args.a else None
+    r = stock_mensual.generar(anio, mes, empresas, enviar=args.enviar,
+                              guardar_excel=args.guardar, destinatarios=dest)
+    print(r["asunto"], "", r["texto"], sep="\n")
+    if args.salida:
+        out = Path(args.salida)
+        out.mkdir(parents=True, exist_ok=True)
+        for nombre, datos in r["adjuntos"]:
+            (out / nombre).write_bytes(datos)
+        (out / "correo.html").write_text(r["html"], encoding="utf-8")
+        print(f"Excel y correo.html en {out}")
+    if args.enviar:
+        print(f"Enviado a {', '.join(dest or config.STOCK_EMAILS)}.")
+        if args.marcar:
+            db.registrar_stock_envio(anio, mes, ", ".join(dest or config.STOCK_EMAILS),
+                                     "; ".join(str(p) for p in r["guardados"]))
+
+
 def main():
     parser = argparse.ArgumentParser(description="Administracion de Albaranes Intec")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -186,6 +252,30 @@ def main():
     p = sub.add_parser("ventas-vincular", help="Vincula en Sage un documento de venta del panel")
     p.add_argument("doc_id", type=int)
     p.set_defaults(func=cmd_ventas_vincular)
+
+    p = sub.add_parser("avisar-prueba", help="Manda un correo de prueba de la configuracion de avisos")
+    p.set_defaults(func=cmd_avisar_prueba)
+
+    p = sub.add_parser("avisar-lote", help="Reenvia el aviso de fin de escaneo de un lote")
+    p.add_argument("lote_id", type=int)
+    p.add_argument("--ver", action="store_true", help="Solo muestra el correo, no lo envia")
+    p.set_defaults(func=cmd_avisar_lote)
+
+    p = sub.add_parser("stock-importar-gid", help="Importa (una vez) las fechas de GID de CRUCE FECHAS")
+    p.add_argument("--intec", help="Excel INTEC STOCK GENERAL (por defecto el de CRUCE FECHAS)")
+    p.add_argument("--jender", help="Excel JENDER STOCK GENERAL (por defecto el de CRUCE FECHAS)")
+    p.set_defaults(func=cmd_stock_importar_gid)
+
+    p = sub.add_parser("stock-cierre", help="Calcula el stock a cierre de un mes (y opcionalmente lo envia)")
+    p.add_argument("mes", help="AAAA-MM, ej. 2026-11")
+    p.add_argument("--empresa", help="Lista de empresas, ej. 1,2 (por defecto STOCK_EMPRESAS)")
+    p.add_argument("--salida", help="Carpeta local donde dejar los Excel y el correo en HTML")
+    p.add_argument("--guardar", action="store_true", help="Guarda tambien en STOCK_CARPETA_INFORMES")
+    p.add_argument("--enviar", action="store_true", help="Manda el correo")
+    p.add_argument("--a", help="Destinatarios para esta prueba (por defecto STOCK_EMAILS)")
+    p.add_argument("--marcar", action="store_true",
+                   help="Con --enviar: lo da por enviado y el automatico ya no lo manda")
+    p.set_defaults(func=cmd_stock_cierre)
 
     args = parser.parse_args()
     args.func(args)

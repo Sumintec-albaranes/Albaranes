@@ -1,6 +1,7 @@
 """Configuracion del backend, leida de variables de entorno (.env en desarrollo)."""
 
 import os
+from datetime import datetime
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -54,5 +55,29 @@ VENTAS_INTERVAL_SECONDS = int(os.environ.get("VENTAS_INTERVAL_SECONDS", "60"))
 # Un PDF no se toca hasta que lleva este tiempo sin cambiar (el escaner
 # puede seguir escribiendolo).
 VENTAS_ESPERA_SEGUNDOS = int(os.environ.get("VENTAS_ESPERA_SEGUNDOS", "60"))
+
+# --- Aviso por email al terminar cada escaneo de albaranes de venta ---
+# (ver avisos.py). En blanco ALERTA_EMAILS = desactivado.
+SMTP_HOST = os.environ.get("SMTP_HOST", "smtp.office365.com")
+SMTP_PORT = int(os.environ.get("SMTP_PORT", "587"))
+SMTP_USER = os.environ.get("SMTP_USER", "")
+SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD", "")
+SMTP_FROM = os.environ.get("SMTP_FROM") or SMTP_USER
+ALERTA_EMAILS = [e.strip() for e in os.environ.get("ALERTA_EMAILS", "").split(",") if e.strip()]
+# Base para los enlaces del correo (sin barra final). Vacio = sin enlaces.
+ALERTA_PANEL_URL = os.environ.get("ALERTA_PANEL_URL", "http://sumisrv2016:8000")
+
+# --- Cierre mensual de stock (ver stock_mensual.py) ---
+# Destinatarios del correo del dia STOCK_DIA_ENVIO. En blanco = desactivado.
+STOCK_EMAILS = [e.strip() for e in os.environ.get("STOCK_EMAILS", "").split(",") if e.strip()]
+STOCK_EMPRESAS = [int(e) for e in os.environ.get("STOCK_EMPRESAS", "1,2,3,4").split(",") if e.strip()]
+STOCK_DIA_ENVIO = int(os.environ.get("STOCK_DIA_ENVIO", "5"))
+STOCK_HORA_ENVIO = int(os.environ.get("STOCK_HORA_ENVIO", "7"))
+# Carpeta donde dejar los Excel (se crea <año> dentro). En blanco = no se guardan.
+STOCK_CARPETA_INFORMES = Path(os.environ["STOCK_CARPETA_INFORMES"]) if os.environ.get("STOCK_CARPETA_INFORMES") else None
+# Sin compra ni venta desde esta fecha = candidato a obsoleto (como la seccion 999).
+STOCK_FECHA_OBSOLETO = datetime.strptime(os.environ.get("STOCK_FECHA_OBSOLETO", "2023-01-01"), "%Y-%m-%d").date()
+# Secciones que no se proponen como obsoletas (997 Deposito: stock en deposito).
+STOCK_SECCIONES_SIN_CORTE = {s.strip() for s in os.environ.get("STOCK_SECCIONES_SIN_CORTE", "997").split(",") if s.strip()}
 
 DB_PATH.parent.mkdir(parents=True, exist_ok=True)
