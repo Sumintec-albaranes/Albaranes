@@ -14,9 +14,12 @@ cruzarlo con el maestro de GID para rellenar las fechas antiguas):
     octubre de 2025) se toma la de GID, importada una sola vez desde los
     ficheros de CRUCE FECHAS (ver importar_gid). Se usa siempre la mas
     reciente de las dos.
-  - Valor = ImporteSaldo acumulado a cierre (lo que valia el stock ese dia).
-    El informe de Sage valora las unidades al precio medio del dia en que se
-    saca, por eso puede diferir un 0,3 % del valor de aqui.
+  - Valor = unidades a cierre x PrecioMedio de AcumuladoStock del periodo M
+    (precio medio a ultimo dia de mes). No vale sumar ImporteSaldo de los
+    periodos: cada uno va valorado a su propio precio medio (ej. Jender
+    0210000200 a 30/11/2026: 1 ud, suma = 9,45 EUR, real = 6,2125 EUR).
+    El informe de Sage usa el precio medio del dia en que se saca: coincide si
+    no ha habido entradas despues del cierre.
 
 A diferencia del informe, aqui salen tambien los articulos en NEGATIVO (el
 informe los filtra).
@@ -56,12 +59,39 @@ _SQL_CIERRE = """
 SET NOCOUNT ON;
 DECLARE @emp smallint = ?, @eje smallint = ?, @per smallint = ?, @ini date = ?, @fin date = ?;
 
-WITH st AS (
-    SELECT CodigoArticulo, SUM(UnidadSaldo) AS unidades, SUM(ImporteSaldo) AS importe
+WITH ac AS (
+    SELECT CodigoArticulo, CodigoAlmacen, Periodo, UnidadSaldo, PrecioMedio,
+           ROW_NUMBER() OVER (PARTITION BY CodigoArticulo, CodigoAlmacen,
+                                           CASE WHEN Periodo <= @per THEN 0 ELSE 1 END
+                              ORDER BY Periodo DESC) AS rn
     FROM AcumuladoStock
-    WHERE CodigoEmpresa = @emp AND Ejercicio = @eje AND Periodo BETWEEN 0 AND @per
+    WHERE CodigoEmpresa = @emp AND Ejercicio = @eje
+),
+alm AS (
+    -- Precio medio a cierre: el del ultimo periodo <= M con movimientos. Pero si
+    -- despues de M no ha habido movimientos (no hay filas de periodos M+1..98),
+    -- vale el actual (periodo 99), que Sage si recalcula cuando se graban
+    -- albaranes con fecha atrasada; el de M puede quedarse desfasado
+    -- (Tools 1021005: compra del 28/09 grabada el 17/11, octubre se quedo a 769
+    -- y el real es 698,19).
+    SELECT CodigoArticulo, CodigoAlmacen,
+           SUM(CASE WHEN Periodo <= @per THEN UnidadSaldo ELSE 0 END) AS unidades,
+           CASE WHEN MAX(CASE WHEN Periodo > @per AND Periodo < 99 THEN 1 ELSE 0 END) = 0
+                     AND MAX(CASE WHEN Periodo = 99 THEN 1 ELSE 0 END) = 1
+                THEN MAX(CASE WHEN Periodo = 99 THEN PrecioMedio END)
+                ELSE MAX(CASE WHEN Periodo <= @per AND rn = 1 THEN PrecioMedio END) END AS precio_medio
+    FROM ac
+    GROUP BY CodigoArticulo, CodigoAlmacen
+    HAVING MAX(CASE WHEN Periodo <= @per THEN 1 ELSE 0 END) = 1
+),
+st AS (
+    -- Valor = unidades a cierre x precio medio a cierre. NO se suma ImporteSaldo
+    -- de los periodos: cada periodo lo valora a su propio precio medio.
+    SELECT CodigoArticulo, SUM(unidades) AS unidades,
+           SUM(unidades * ISNULL(precio_medio, 0)) AS importe
+    FROM alm
     GROUP BY CodigoArticulo
-    HAVING SUM(UnidadSaldo) <> 0
+    HAVING SUM(unidades) <> 0
 ),
 mv AS (
     SELECT CodigoArticulo,
