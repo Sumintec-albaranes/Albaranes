@@ -2,7 +2,8 @@
 
 Dos origenes:
   - desde_stock(): la ubicacion donde Sage/TStock tiene stock de cada articulo
-    (AcumuladoStock, ultimo ejercicio, periodo 99, almacen configurado).
+    (AcumuladoUbicaciones, almacen configurado; AcumuladoStock.Ubicacion se
+    dejo de rellenar hacia dic-2025 y no sirve).
     Si un articulo tuviera stock en varias ubicaciones, la de mas unidades va
     a principal y la siguiente a secundaria.
   - desde_csv(): fichero  codigo;ubicacion[;ubicacion2]  (Excel -> Guardar
@@ -40,15 +41,14 @@ def desde_stock() -> list[dict]:
         cur.execute(
             """
             SELECT CodigoArticulo AS codigo, Ubicacion AS ubicacion, SUM(UnidadSaldo) AS unidades
-            FROM AcumuladoStock
-            WHERE CodigoEmpresa = ? AND CodigoAlmacen = ? AND Periodo = 99
-              AND Ejercicio = (SELECT MAX(Ejercicio) FROM AcumuladoStock WHERE CodigoEmpresa = ? AND Periodo = 99)
+            FROM AcumuladoUbicaciones
+            WHERE CodigoEmpresa = ? AND CodigoAlmacen = ?
               AND ISNULL(Ubicacion, '') <> ''
             GROUP BY CodigoArticulo, Ubicacion
             HAVING SUM(UnidadSaldo) > 0
-            ORDER BY CodigoArticulo, SUM(UnidadSaldo) DESC
+            ORDER BY CodigoArticulo, SUM(UnidadSaldo) DESC, Ubicacion
             """,
-            config.SAGE_CODIGO_EMPRESA, config.SAGE_CODIGO_ALMACEN, config.SAGE_CODIGO_EMPRESA,
+            config.SAGE_CODIGO_EMPRESA, config.SAGE_CODIGO_ALMACEN,
         )
         filas = sage._rows(cur)
 
