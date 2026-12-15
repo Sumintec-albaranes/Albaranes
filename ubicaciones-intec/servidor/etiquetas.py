@@ -397,10 +397,10 @@ _IP = re.compile(r"^(?:tcp:)?([\w.-]+?)(?::(\d+))?$")
 
 def enviar(zpl: str) -> str:
     """Manda el ZPL a la impresora configurada en ETIQUETAS_IMPRESORA:
-      \\\\PC-ALMACEN\\ZEBRA    -> USB en un PC, compartida en red (nuestro caso)
+      ZEBRA                 -> impresora de Windows del servidor (nuestro caso; reenvia a \\\\ALM4\\Z_ENTRADAS)
+      \\\\PC-ALMACEN\\ZEBRA    -> USB en un PC, compartida en red
       192.168.1.50          -> red, puerto 9100 (ZD421 con tarjeta de red)
       tcp:zebra-almacen:9100
-      ZDesigner ZD421-203dpi ZPL   -> impresora instalada en Windows (RAW)
       archivo:C:\\ruta\\salida.zpl   -> para pruebas
     """
     dest = config.ETQ_IMPRESORA.strip()

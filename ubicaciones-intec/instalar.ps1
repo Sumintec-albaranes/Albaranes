@@ -13,13 +13,15 @@
     -Nssm C:\Apps\nssm.exe
     -EnvAlbaranes C:\Apps\Albaranes\servidor\.env
                          Si existe, se copian de ahi los datos de conexion a Sage.
-    -Impresora 192.168.1.50   Zebra de etiquetas: IP (puerto 9100) o nombre de
-                         la impresora en Windows. Solo si el .env aun no la tiene.
+    -Impresora ZEBRA     Zebra de etiquetas: nombre de la impresora en Windows
+                         (por defecto la cola ZEBRA del servidor, que reenvia a
+                         \\ALM4\Z_ENTRADAS), IP (puerto 9100) o \\PC\recurso.
+                         Solo si el .env aun no la tiene.
     -Dpi 203             Resolucion de la Zebra (203 o 300).
     -CuentaServicio .\administrador -ClaveServicio "..."
                          Ejecuta el servicio con esa cuenta en vez de LocalSystem
-                         (necesario para imprimir en una impresora compartida en
-                         otro PC, igual que el backend de albaranes).
+                         (necesario si el servicio no llega a la impresora compartida
+                         en otro PC, igual que el backend de albaranes).
 
   Se puede volver a ejecutar sin problema (p.ej. tras actualizar ficheros):
   respeta el .env y la carpeta data\ existentes y reinicia el servicio.
@@ -29,7 +31,7 @@ param(
   [string]$EnvAlbaranes = "C:\Apps\Albaranes\servidor\.env",
   [int]$Puerto = 8001,
   [switch]$Red,
-  [string]$Impresora = "\\ALM4\ZEBRA",
+  [string]$Impresora = "ZEBRA",
   [int]$Dpi = 203,
   [string]$CuentaServicio = "",
   [string]$ClaveServicio = ""

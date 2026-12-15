@@ -117,46 +117,40 @@ escáner de la PDA ("sufijo" o "terminador": Enter).
 La app imprime desde la pestaña **Etiquetas**. Es el servidor quien manda el
 trabajo a la Zebra, así que funciona igual desde la PDA, el móvil o el PC.
 
-La Zebra está por **USB en un PC** y compartida en red como **ZEBRA**. El
-servidor le manda las etiquetas a través de ese recurso compartido
-(`\\NOMBRE-DEL-PC\ZEBRA`). No hace falta instalar ningún driver en el servidor.
-**El PC tiene que estar encendido** para imprimir.
+La Zebra está por **USB en el PC ALM4** (192.168.2.47), compartida allí como
+**Z_ENTRADAS**. En el servidor ya existe una impresora de Windows llamada
+**ZEBRA** (ver *Administración de impresión*) cuyo puerto es
+`\\192.168.2.47\Z_ENTRADAS`. La app imprime en esa cola **ZEBRA del
+servidor**, y es Windows quien reenvía el trabajo a ALM4. Así la app no
+necesita credenciales de ALM4, y si algún día cambia el PC o la impresora,
+basta con cambiar el puerto de esa cola.
+**ALM4 tiene que estar encendido** para imprimir.
 
-1. **Datos que hacen falta:**
-   - **Nombre del PC** de la impresora. En ese PC: *Configuración → Sistema →
-     Información*, o `hostname` en una consola.
-   - **Resolución** de la Zebra: **203** o **300 ppp**, según la pegatina de
-     debajo. Con 300 ppp los códigos largos se leen mejor (ver nota abajo).
-2. **Comprueba desde el servidor** que llega al recurso compartido. En el
-   Explorador del servidor escribe `\\NOMBRE-DEL-PC` y debe aparecer **ZEBRA**.
-3. **Cuenta del servicio.** Como servicio con la cuenta por defecto
-   (LocalSystem), Windows no deja escribir en recursos de otro PC. Es lo
-   mismo que pasó con el backend de albaranes. Ejecútalo con la misma cuenta
-   que aquel volviendo a lanzar el instalador:
+1. **Comprueba en el servidor** que la cola **ZEBRA** existe, imprime (por
+   ejemplo con una página de prueba) y que su puerto es
+   `\\192.168.2.47\Z_ENTRADAS`.
+2. **Resolución** de la Zebra: **203 ppp** (confirmada). Con 300 ppp los
+   códigos largos se leerían mejor (ver nota abajo).
+3. En `C:\Apps\Ubicaciones\servidor\.env` (el instalador ya lo pone así):
+
+   ```
+   ETIQUETAS_IMPRESORA=ZEBRA
+   ETIQUETAS_DPI=203
+   ```
+
+   Reinicia: `Restart-Service UbicacionesBackend`.
+4. **Si la prueba del paso 6 no sale** pero la cola ZEBRA imprime bien desde
+   el servidor, el problema es la cuenta del servicio. Con la cuenta por
+   defecto (LocalSystem), Windows puede no dejarle llegar al recurso
+   compartido de ALM4. Es lo mismo que pasó con el backend de albaranes.
+   Ejecútalo con la misma cuenta que aquel volviendo a lanzar el instalador:
 
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\instalar.ps1 -CuentaServicio ".\administrador" -ClaveServicio "la-contraseña"
    ```
 
-   Si aun así da *acceso denegado*, rellena en el `.env` un usuario **del PC de
-   la impresora**:
-
-   ```
-   ETIQUETAS_USUARIO=NOMBRE-DEL-PC\usuario
-   ETIQUETAS_PASSWORD=su-contraseña
-   ```
-
-4. En `C:\Apps\Ubicaciones\servidor\.env`:
-
-   ```
-   ETIQUETAS_IMPRESORA=\\ALM4\ZEBRA
-   ETIQUETAS_DPI=203
-   ```
-
-   Reinicia: `Restart-Service UbicacionesBackend`.
-
-   En el **PC de la impresora**, conviene que no se duerma (*Energía →
-   Suspender: nunca*) y que el puerto de la Zebra no esté en pausa.
+   En el **PC ALM4**, conviene que no se duerma (*Energía → Suspender:
+   nunca*) y que la impresora no esté en pausa.
 5. **Calibrar** en la impresora: rollo puesto, sensor en modo *separación*
    (gap), y pulsar el botón de avance dos veces para que mida la etiqueta.
 6. **Fila de prueba**: imprime un marco en cada una de las 3 etiquetas y una
@@ -167,12 +161,15 @@ servidor le manda las etiquetas a través de ese recurso compartido
    .\.venv\Scripts\python manage.py etiquetas-calibrar
    ```
 
-   Para probar **antes de instalar el servidor**, desde cualquier PC de la red
-   con el fichero `calibrar.zpl` del paquete:
+   Para probar **antes de instalar el servidor**, con el fichero `calibrar.zpl`
+   del paquete. En el propio servidor, por la cola ZEBRA:
 
    ```
-   copy /b calibrar.zpl \\ALM4\ZEBRA
+   copy /b calibrar.zpl \\localhost\ZEBRA
    ```
+
+   O desde cualquier PC de la red, directamente a ALM4:
+   `copy /b calibrar.zpl \\ALM4\Z_ENTRADAS`.
 
    (en una consola `cmd`, no en PowerShell). Debe salir en cada etiqueta un
    **marco**, una **raya vertical** junto al logo y el texto **PRUEBA 1/2/3**.
